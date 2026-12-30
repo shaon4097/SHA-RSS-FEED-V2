@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { must } from "./must.js";
 import { initSchema } from "../src/db/database.js";
+import { normalizeMedicalText } from "../src/feed/phraseMatcher.js";
 import {
   evaluateStoredClassificationSamples,
   listClassificationSamples,
@@ -10,10 +11,15 @@ import {
   tuneMedicalFilterThresholdFromFeedback,
 } from "../src/feed/classificationCorpus.js";
 import { getMedicalFilterThreshold, setMedicalFilterThreshold } from "../src/feed/relevanceThreshold.js";
+import { prepareStatement } from "../src/db/sql.js";
 
 test("verified classification feedback persists prediction, label, and provenance", async (t) => {
   const db = new DatabaseSync(":memory:");
   must(await initSchema(db));
+  prepareStatement(db, `
+    INSERT INTO medical_terms (term, normalized_term, weight, updated_at)
+    VALUES (?, ?, ?, ?)
+  `).run("cancer", normalizeMedicalText("cancer"), 1, new Date().toISOString());
   t.after(() => db.close());
 
   must(await saveClassificationSample(db, {

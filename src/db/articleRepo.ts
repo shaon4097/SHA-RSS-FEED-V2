@@ -8,6 +8,7 @@ import { ok, type Result } from "../core/result.js";
 import { settings } from "../config/settings.js";
 import { isMedicalArticle } from "../feed/medicalFilter.js";
 import { deduplicateCrossFeed } from "../feed/deduplication.js";
+import { loadMedicalTermIndex } from "../feed/medicalTermIndex.js";
 import { getMedicalFilterThreshold } from "../feed/relevanceThreshold.js";
 import type { RefreshData } from "../feed/types.js";
 import { type Db, dbChange, dbRow, dbRows, dbRun, prepareStatement, type Params, stringList, transaction } from "./sql.js";
@@ -124,9 +125,12 @@ async function readArticles<X extends Shape>(
       },
     })),
   );
-  return decoded.ok
-    ? ok(decoded.value.filter((read) => isMedicalArticle(read.article, filterThreshold.value)))
-    : decoded;
+  if (!decoded.ok) return decoded;
+  if (decoded.value.length === 0) return ok([]);
+  const medicalTerms = await loadMedicalTermIndex(db);
+  if (!medicalTerms.ok) return medicalTerms;
+  return ok(decoded.value.filter((read) =>
+    isMedicalArticle(read.article, medicalTerms.value, filterThreshold.value)));
 }
 
 function sortArticles<T extends ArticleResponse>(articles: T[], sort: ArticleSort): T[] {

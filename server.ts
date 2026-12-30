@@ -47,6 +47,7 @@ import {
   tuneMedicalFilterThresholdFromFeedback,
 } from "./src/feed/classificationCorpus.js";
 import { scoreMedicalArticle } from "./src/feed/medicalFilter.js";
+import { loadMedicalTermIndex } from "./src/feed/medicalTermIndex.js";
 import { getMedicalFilterThreshold } from "./src/feed/relevanceThreshold.js";
 import { createRefresher, type Refresher } from "./src/feed/refresher.js";
 import { refreshRound } from "./src/feed/rounds.js";
@@ -383,7 +384,9 @@ async function recordClassificationFeedback(app: App, req: IncomingMessage, id: 
   if (!article.value) return err(appError("NOT_FOUND", "Unknown article."));
 
   const sampleId = `feedback-${articleId}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
-  const score = scoreMedicalArticle(article.value);
+  const medicalTerms = await loadMedicalTermIndex(app.db);
+  if (!medicalTerms.ok) return medicalTerms;
+  const score = scoreMedicalArticle(article.value, medicalTerms.value);
   const threshold = await getMedicalFilterThreshold(app.db);
   if (!threshold.ok) return threshold;
   const predicted = score >= threshold.value;

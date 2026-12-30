@@ -16,11 +16,20 @@ import {
   listRankableArticles,
   saveArticleMetaTags, saveRefresh,
 } from "../src/db/articleRepo.js";
+import { normalizeMedicalText } from "../src/feed/phraseMatcher.js";
 import { prepareStatement } from "../src/db/sql.js";
 
 async function memoryDb(): Promise<DatabaseSync> {
   const db = new DatabaseSync(":memory:");
   must(await initSchema(db));
+  const insertTerm = prepareStatement(db, `
+    INSERT INTO medical_terms (term, normalized_term, weight, updated_at)
+    VALUES (?, ?, 1, ?)
+  `);
+  const now = new Date().toISOString();
+  for (const term of ["cardiology", "heart", "heart health", "heart disease", "cancer", "diabetes", "health", "public health"]) {
+    insertTerm.run(term, normalizeMedicalText(term), now);
+  }
   return db;
 }
 

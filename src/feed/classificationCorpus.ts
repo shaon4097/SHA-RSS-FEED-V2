@@ -4,6 +4,7 @@ import { err, ok, type Result } from "../core/result.js";
 import { isStringArray } from "../core/guards.js";
 import { dbRows, dbRun, prepareStatement, type Db } from "../db/sql.js";
 import type { ArticleResponse } from "../api/types.js";
+import { loadMedicalTermIndex, type MedicalTermIndex } from "./medicalTermIndex.js";
 import { scoreMedicalArticle } from "./medicalFilter.js";
 import {
   evaluateThreshold,
@@ -133,13 +134,18 @@ export async function listClassificationSamples(
   return ok(decoded);
 }
 
-export function evaluateClassificationSamples(samples: readonly ClassificationSample[]): ClassificationMetrics {
-  return evaluateClassificationSamplesAtThreshold(samples, 0.3);
+export function evaluateClassificationSamples(
+  samples: readonly ClassificationSample[],
+  index: MedicalTermIndex,
+  threshold = 0.3,
+): ClassificationMetrics {
+  return evaluateClassificationSamplesAtThreshold(samples, threshold, index);
 }
 
 export function evaluateClassificationSamplesAtThreshold(
   samples: readonly ClassificationSample[],
   threshold: number,
+  index: MedicalTermIndex,
 ): ClassificationMetrics {
   let truePositive = 0;
   let trueNegative = 0;
@@ -153,7 +159,7 @@ export function evaluateClassificationSamplesAtThreshold(
       metaTags: [...sample.metaTags],
       keywords: [...sample.keywords],
     };
-    const predicted = scoreMedicalArticle(article) >= threshold;
+    const predicted = scoreMedicalArticle(article, index) >= threshold;
     if (predicted && sample.expectedMedical) truePositive++;
     else if (!predicted && !sample.expectedMedical) trueNegative++;
     else if (predicted) falsePositive++;
@@ -259,5 +265,11 @@ export async function evaluateStoredClassificationSamples(
   split = "evaluation",
 ): Promise<Result<ClassificationMetrics, AppError>> {
   const samples = await listClassificationSamples(db, split);
-  return samples.ok ? ok(evaluateClassificationSamples(samples.value)) : samples;
+  if (!samples.ok) return samples;
+  const index = await loadMedicalTermIndex(db);
+  if (!index.ok) return index;
+  const threshold = await getMedicalFilterThreshold(db);
+  return threshold.ok
+    ? ok(evaluateClassificationSamples(samples.value, index.value, threshold.value))
+    : threshold;
 }

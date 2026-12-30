@@ -1,46 +1,17 @@
 import type { RankedArticleResponse } from "../api/types.js";
-import { appError, type AppError } from "../core/errors.js";
-import { err, ok, type Result } from "../core/result.js";
+import { type AppError } from "../core/errors.js";
+import { ok, type Result } from "../core/result.js";
 import { settings } from "../config/settings.js";
 import { listRankableArticles, type RankableArticle } from "../db/articleRepo.js";
-import { dbRows, type Db } from "../db/sql.js";
+import type { Db } from "../db/sql.js";
 import { MedicalPhraseMatcher, normalizeMedicalText } from "./phraseMatcher.js";
+import { loadMedicalTermIndex, medicalTermMatches, type MedicalTermIndex } from "./medicalTermIndex.js";
 import { getRelevanceThreshold } from "./relevanceThreshold.js";
 import { getRankingWeights } from "./rankingWeights.js";
 
 // Make a tag or interest lowercase and remove extra spaces.
 const normalize = normalizeMedicalText;
 const normalizeText = normalizeMedicalText;
-
-interface MedicalTermIndex {
-  readonly matcher: MedicalPhraseMatcher;
-  readonly weightByTerm: ReadonlyMap<string, number>;
-}
-
-// Read the medical vocabulary on every ranking request so edits take effect immediately.
-async function loadMedicalTerms(db: Db): Promise<Result<MedicalTermIndex, AppError>> {
-  const rows = await dbRows(db, "load medical terminology", `
-    SELECT normalized_term AS term, weight
-    FROM medical_terms
-    WHERE normalized_term != ''
-    ORDER BY term`,
-  [], { term: "string", weight: "number" });
-  if (!rows.ok) return rows;
-  if (rows.value.some((row) => !Number.isFinite(row.weight) || row.weight < 0 || row.weight > 1)) {
-    return err(appError("CONFIG_ERROR", "Medical term weights must be finite numbers from 0 to 1."));
-  }
-  const weightByTerm = new Map<string, number>();
-  for (const row of rows.value) {
-    const term = normalize(row.term);
-    if (!term) continue;
-    const current = weightByTerm.get(term);
-    if (current === undefined || row.weight > current) weightByTerm.set(term, row.weight);
-  }
-  return ok({
-    matcher: new MedicalPhraseMatcher(rows.value.map((row) => row.term)),
-    weightByTerm,
-  });
-}
 
 // Give each article a PageRank score based on other article titles mentioned in its RSS text.
 // A title mention creates a link from the mentioning article to the mentioned article.
@@ -133,7 +104,7 @@ function articleTerms(article: RankableArticle, medicalTerms: MedicalTermIndex):
       .filter(Boolean),
   );
   const text = [article.title, article.summary, article.body].map(normalizeText).filter(Boolean).join(" ");
-  for (const matched of medicalTerms.matcher.matches(text)) terms.add(matched);
+  for (const matched of medicalTermMatches(text, medicalTerms)) terms.add(matched);
   return terms;
 }
 
@@ -172,9 +143,7 @@ function relevanceScore(terms: Set<string>, medicalTerms: MedicalTermIndex): num
   let weightedMedicalCount = 0;
   for (const term of terms) {
     const normalizedTerm = normalize(term);
-    if (medicalTerms.matcher.matches(term).has(normalizedTerm)) {
-      weightedMedicalCount += medicalTerms.weightByTerm.get(normalizedTerm) ?? 0;
-    }
+    weightedMedicalCount += medicalTerms.weightByTerm.get(normalizedTerm) ?? 0;
   }
   return Math.min(1, weightedMedicalCount / terms.size);
 }
@@ -195,7 +164,7 @@ export async function rankMedicalArticles(
   const totalWeight = 1;
 
   // Return a useful error if the editable medical vocabulary is missing or invalid.
-  const medicalTermsResult = await loadMedicalTerms(db);
+  const medicalTermsResult = await loadMedicalTermIndex(db);
   if (!medicalTermsResult.ok) return medicalTermsResult;
   const medicalTerms = medicalTermsResult.value;
 

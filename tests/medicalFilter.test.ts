@@ -3,9 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { isMedicalArticle } from "../src/feed/medicalFilter.js";
+import { isMedicalArticle, scoreMedicalArticle } from "../src/feed/medicalFilter.js";
 import { initSchema } from "../src/db/database.js";
 import { evaluateStoredClassificationSamples, saveClassificationSample } from "../src/feed/classificationCorpus.js";
+import { bootstrapMedicalTermsJson } from "../src/feed/medicalTermsJson.js";
+import { loadMedicalTermIndex } from "../src/feed/medicalTermIndex.js";
+import { normalizeMedicalText } from "../src/feed/phraseMatcher.js";
+import { prepareStatement } from "../src/db/sql.js";
 import { must } from "./must.js";
 
 const article = (overrides: Partial<Parameters<typeof isMedicalArticle>[0]> = {}) => ({
@@ -17,27 +21,56 @@ const article = (overrides: Partial<Parameters<typeof isMedicalArticle>[0]> = {}
   ...overrides,
 });
 
-test("medical article filter accepts health content from article metadata", () => {
-  assert.equal(isMedicalArticle(article({ title: "Cardiology research update" })), true);
-  assert.equal(isMedicalArticle(article({ tags: ["Public Health"] })), true);
-  assert.equal(isMedicalArticle(article({ title: "中国疾病治疗新进展" })), true);
+function addTerm(db: DatabaseSync, term: string, weight: number): void {
+  prepareStatement(db, `
+    INSERT INTO medical_terms (term, normalized_term, weight, updated_at)
+    VALUES (?, ?, ?, ?)
+  `).run(term, normalizeMedicalText(term), weight, new Date().toISOString());
+}
+
+test("medical article filter accepts database terms from metadata, including Chinese phrases", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  must(await initSchema(db));
+  t.after(() => db.close());
+  addTerm(db, "cardiology", 0.9);
+  addTerm(db, "public health", 0.8);
+  addTerm(db, "疾病", 1);
+  const index = must(await loadMedicalTermIndex(db));
+
+  assert.equal(isMedicalArticle(article({ title: "Cardiology research update" }), index), true);
+  assert.equal(isMedicalArticle(article({ tags: ["Public Health"] }), index), true);
+  assert.equal(isMedicalArticle(article({ title: "中国疾病治疗新进展" }), index), true);
 });
 
-test("medical article filter excludes unrelated stories and body-only mentions", () => {
+test("medical article filter uses current database weights and ignores body-only mentions", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  must(await initSchema(db));
+  t.after(() => db.close());
+  addTerm(db, "rare condition", 0.9);
+  const target = article({ title: "Rare-Condition research update" });
+  const firstIndex = must(await loadMedicalTermIndex(db));
+  assert.equal(scoreMedicalArticle(target, firstIndex), 0.9);
+  assert.equal(isMedicalArticle(target, firstIndex, 0.3), true);
+
+  prepareStatement(db, "UPDATE medical_terms SET weight = 0.1 WHERE normalized_term = 'rare condition'").run();
+  const updatedIndex = must(await loadMedicalTermIndex(db));
+  assert.equal(scoreMedicalArticle(target, updatedIndex), 0.1);
+  assert.equal(isMedicalArticle(target, updatedIndex, 0.3), false);
+
   assert.equal(isMedicalArticle(article({
     title: "Celebrity lifestyle update",
     summary: "A film premiere and fashion event.",
     tags: ["Entertainment"],
     keywords: ["celebrity"],
-  })), false);
+  }), updatedIndex), false);
   const bodyOnlyMedicalMention = {
     ...article({
-    title: "Celebrity lifestyle update",
+      title: "Celebrity lifestyle update",
       summary: "A film premiere and fashion event.",
     }),
     body: "The linked story mentions heart disease.",
   };
-  assert.equal(isMedicalArticle(bodyOnlyMedicalMention), false);
+  assert.equal(isMedicalArticle(bodyOnlyMedicalMention, updatedIndex), false);
 });
 
 interface FilterFixture {
@@ -81,6 +114,8 @@ test("medical filter evaluates the persisted SQLite FP/FN corpus", async (t) => 
   const db = new DatabaseSync(":memory:");
   must(await initSchema(db));
   t.after(() => db.close());
+  const termsFile = path.resolve(import.meta.dirname, "../../medical-terms.json");
+  must(await bootstrapMedicalTermsJson(db, termsFile));
 
   for (const fixture of fixtures) {
     must(await saveClassificationSample(db, {
