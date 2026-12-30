@@ -76,7 +76,7 @@ export async function transaction(db: Db, what: string, work: () => void): Promi
     work();
     db.exec("COMMIT");
   });
-  if (!done.ok) await dbRun(`${what} (rollback)`, () => (db.isTransaction ? db.exec("ROLLBACK") : undefined));
+  if (!done.ok) await dbRun(`${what} (rollback)`, () => db.exec("ROLLBACK"));
   return done.ok ? ok(undefined) : done;
 }
 
