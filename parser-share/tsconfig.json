@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022"],
+    "types": [],
+    "strict": true,
+    "declaration": true,
+    "skipLibCheck": true,
+    "rootDir": ".",
+    "outDir": "./dist",
+    "noEmitOnError": true
+  },
+  "include": [
+    "index.ts",
+    "result.ts",
+    "settings.ts",
+    "xmlLexerTransitionTable.ts",
+    "feedBuilderTransitionTable.ts",
+    "parser/**/*.ts",
+    "fsm/src/**/*.ts"
+  ],
+  "exclude": ["dist", ".test-dist", "node_modules"]
+}

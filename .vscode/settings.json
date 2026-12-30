@@ -1,0 +1,11 @@
+{
+  // Use the project's TypeScript (6.0), not the one bundled with VS Code.
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  // Show ESLint problems (no try/catch, no `as`, no `!`, floating promises...) while typing.
+  "eslint.useFlatConfig": true,
+  "eslint.validate": ["typescript"],
+  "editor.codeActionsOnSave": { "source.fixAll.eslint": "explicit" },
+  "editor.formatOnSave": false,
+  "files.exclude": { "dist": true, "dist-server": true, "packages/fsm/dist": true }
+}

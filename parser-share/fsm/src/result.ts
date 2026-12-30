@@ -1,0 +1,8 @@
+// Typed success / failure, so expected failures are returned instead of thrown.
+
+export type Result<T, E = string> =
+  | { success: true; data: T }
+  | { success: false; error: E };
+
+export const ok = <T>(data: T): Result<T, never> => ({ success: true, data });
+export const fail = <E>(error: E): Result<never, E> => ({ success: false, error });

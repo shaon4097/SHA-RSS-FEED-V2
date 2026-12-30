@@ -1,0 +1,56 @@
+{
+  "name": "sha-rss-feed-v2",
+  "version": "1.0.0",
+  "description": "RSS/XML feed reader: typed Results, no exceptions, Symlab FSM machines",
+  "main": "dist-server/server.js",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build:fsm": "npm run build -w @rss/fsm",
+    "typecheck": "npm run build:fsm && tsc -p tsconfig.json && tsc -p tsconfig.server.json --noEmit",
+    "lint": "eslint .",
+    "build": "npm run clean && npm run build:fsm && tsc -p tsconfig.json && tsc -p tsconfig.server.json && esbuild app.ts --bundle --format=iife --target=es2022 --outfile=dist/app.js",
+    "start": "node dist-server/server.js",
+    "dev": "npm run build && npm start",
+    "test": "npm run build && node --test \"dist-server/tests/**/*.test.js\" \"packages/fsm/dist/tests/*.test.js\"",
+    "check": "npm run typecheck && npm run lint && npm test",
+    "clean": "node -e \"for (const d of ['dist','dist-server','packages/fsm/dist']) require('node:fs').rmSync(d, { recursive: true, force: true })\"",
+    "dataset:import": "tsx scripts/import-medical-dataset.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shaon4097/SHA-RSS-FEED-V2.git"
+  },
+  "keywords": [
+    "rss",
+    "xml",
+    "typescript",
+    "fsm",
+    "error-handling"
+  ],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/shaon4097/SHA-RSS-FEED-V2/issues"
+  },
+  "homepage": "https://github.com/shaon4097/SHA-RSS-FEED-V2#readme",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@fhr-den/symlab-fsm": "^2.0.0",
+    "@rss/fsm": "*"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.6",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}

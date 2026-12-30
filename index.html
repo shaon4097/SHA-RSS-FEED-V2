@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RSS Feed Reader</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@500;700;800&family=Hind+Siliguri:wght@400;500&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body data-state="IDLE">
+  <header class="top">
+    <h1>RSS Feed Reader</h1>
+    <p class="sub">Read medical and health feeds. Articles include source-provided images and tags when available.</p>
+    <div class="search">
+      <input id="feedUrl" type="url" placeholder="RSS/Atom URL or website URL" aria-label="Feed or website URL">
+      <button id="addBtn">Add feed</button>
+    </div>
+    <ol class="rail" aria-label="Page state">
+      <li data-s="IDLE"><i></i>Idle</li>
+      <li data-s="LOADING"><i></i>Loading</li>
+      <li data-s="SHOWING"><i></i>Showing</li>
+      <li data-s="ERROR"><i></i>Error</li>
+    </ol>
+  </header>
+
+  <section class="bar">
+    <p id="status" role="status" aria-live="polite"></p>
+    <span id="fmt" class="fmt" hidden></span>
+    <button id="refreshBtn" class="refresh">Refresh feed</button>
+    <span id="activeTag" class="active-tag"></span>
+    <button id="clearTag" class="clear-tag" type="button" hidden>Clear tag</button>
+    <label class="sort-label" for="regionBy">Region</label>
+    <select id="regionBy" aria-label="Filter feeds by region">
+      <option value="">All regions</option>
+    </select>
+    <label class="sort-label" for="sortBy">Sort</label>
+    <select id="sortBy" aria-label="Sort articles">
+      <option value="hot">Trending</option>
+      <option value="date">Newest</option>
+      <option value="hits">Most opened</option>
+    </select>
+    <label class="sort-label" for="feedSortBy">Feeds</label>
+    <select id="feedSortBy" aria-label="Sort feed list">
+      <option value="name">Name</option>
+      <option value="articles">Most articles</option>
+    </select>
+    <div class="view">
+      <button data-view="grid" class="on">Grid</button>
+      <button data-view="list">List</button>
+    </div>
+  </section>
+
+  <section class="ranking-panel" aria-label="Medical article ranking">
+    <button id="rankBtn" type="button">Rank medical articles</button>
+    <div class="interest-control">
+      <label for="rankInterests">Topics you follow</label>
+      <input id="rankInterests" type="text" maxlength="1900" placeholder="e.g. oncology, vaccines, cardiology"
+        aria-describedby="rankInterestHelp">
+      <small id="rankInterestHelp">Optional, saved only in this browser. Separate interests with commas.</small>
+    </div>
+    <small>Article opens are counted locally in this app, not across the web.</small>
+  </section>
+
+  <div class="layout">
+    <aside>
+      <h2>Feeds</h2>
+      <button id="mixedBtn" type="button" class="mixed-feed-button">All regions</button>
+      <ul id="feedList"></ul>
+    </aside>
+    <main id="cards" class="grid"></main>
+  </div>
+
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <div class="modal-box" tabindex="-1">
+      <button id="closeModal" aria-label="Close">✕</button>
+      <img id="mImg" alt="">
+      <h2 id="mTitle"></h2>
+      <small id="mMeta"></small>
+      <p id="mBody"></p>
+      <h3 id="mKeywordsHeading" hidden>Keywords</h3>
+      <ul id="mKeywords" hidden></ul>
+      <a id="mLink" target="_blank" rel="noopener">Read the original article</a>
+    </div>
+  </div>
+
+  <script src="dist/app.js"></script>
+</body>
+
+</html>

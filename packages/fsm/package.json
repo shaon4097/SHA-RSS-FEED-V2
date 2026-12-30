@@ -1,0 +1,19 @@
+{
+  "name": "@rss/fsm",
+  "version": "1.0.0",
+  "description": "Reusable table-driven finite state machine: HashMap transition lookup with condition, guard and action",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test \"dist/tests/*.test.js\""
+  },
+  "license": "ISC",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  }
+}

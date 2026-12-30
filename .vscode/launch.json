@@ -1,0 +1,22 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug server (after npm run build)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/dist-server/server.js",
+      "preLaunchTask": "npm: build",
+      "sourceMaps": true,
+      "outFiles": ["${workspaceFolder}/dist-server/**/*.js"]
+    },
+    {
+      "name": "Debug tests",
+      "type": "node",
+      "request": "launch",
+      "runtimeArgs": ["--test", "dist-server/tests/**/*.test.js"],
+      "preLaunchTask": "npm: build",
+      "sourceMaps": true
+    }
+  ]
+}

@@ -1,0 +1,154 @@
+// Draws article cards and the article detail dialog.
+
+import type { Immutable } from "@fhr-den/symlab-fsm";
+import type { ArticleResponse } from "../api/types.js";
+
+/** An article as the page machine hands it over: frozen. */
+type Shown = Immutable<ArticleResponse>;
+import { fmtDate, type Ui } from "./dom.js";
+
+let returnFocus: HTMLElement | null = null;
+
+export function openModal(ui: Ui, a: Shown): void {
+  if (ui.modal.classList.contains("hidden")) {
+    returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
+  const img = ui.mImg;
+  img.src = a.image || "";
+  img.style.display = a.image ? "block" : "none";
+  ui.mTitle.textContent = a.title;
+  ui.mMeta.textContent = [a.author, fmtDate(a.date)].filter(Boolean).join(" • ");
+  ui.mBody.textContent = a.body || a.summary;
+  const keywordList = ui.mKeywords;
+  keywordList.replaceChildren(...a.keywords.map((keyword) => {
+    const item = document.createElement("li");
+    item.textContent = keyword;
+    return item;
+  }));
+  ui.mKeywordsHeading.hidden = a.keywords.length === 0;
+  keywordList.hidden = a.keywords.length === 0;
+  ui.mLink.href = a.link;
+  ui.modal.classList.remove("hidden");
+  ui.closeModal.focus();
+}
+
+export const closeModal = (ui: Ui): void => {
+  if (ui.modal.classList.contains("hidden")) return;
+  ui.modal.classList.add("hidden");
+  if (returnFocus?.isConnected) returnFocus.focus();
+  returnFocus = null;
+};
+
+export function renderCards(
+  ui: Ui,
+  list: readonly Shown[],
+  onArticleOpen: (id: number) => void,
+  onTagSelect: (tag: string) => void,
+): void {
+  const box = ui.cards;
+  box.innerHTML = "";
+
+  for (const a of list) {
+    const card = document.createElement("article");
+    card.className = "card";
+    card.tabIndex = 0;
+
+    if (a.image) {
+      const img = document.createElement("img");
+      img.src = a.image;
+      img.loading = "lazy";
+      img.alt = "";
+      img.onerror = () => img.remove();
+      card.appendChild(img);
+    }
+    const h = document.createElement("h3"); h.textContent = a.title;
+    const p = document.createElement("p"); p.textContent = a.summary;
+    const d = document.createElement("small");
+    d.textContent = [fmtDate(a.date), `${a.hits} opens`].filter(Boolean).join(" · ");
+    card.append(h, p, d);
+
+    if (a.feedName && !("score" in a)) {
+      const source = document.createElement("small");
+      source.className = "article-source";
+      source.textContent = `Source: ${a.feedName}`;
+      card.appendChild(source);
+    }
+
+    if ("score" in a && typeof a.score === "number" && "feedName" in a && typeof a.feedName === "string") {
+      const rank = document.createElement("small");
+      rank.className = "rank-score";
+      rank.textContent = `Rank ${a.score.toFixed(3)} · ${a.feedName}`;
+      if ("scoreBreakdown" in a && typeof a.scoreBreakdown === "object" && a.scoreBreakdown !== null) {
+        rank.title = Object.entries(a.scoreBreakdown)
+          .map(([factor, value]) => `${factor}: ${Number(value).toFixed(2)}`)
+          .join(" · ");
+      }
+      card.appendChild(rank);
+    }
+
+    const seenLabels = new Set<string>();
+    const labels = [
+      ...a.tags.map((label) => ({ label, kind: "rss" })),
+      ...a.metaTags.map((label) => ({ label, kind: "meta" })),
+    ].filter(({ label }) => {
+      const key = label.toLocaleLowerCase();
+      if (seenLabels.has(key)) return false;
+      seenLabels.add(key);
+      return true;
+    });
+    if (labels.length) {
+      const tags = document.createElement("div");
+      tags.className = "tags";
+      for (const { label, kind } of labels) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = kind === "rss" ? "tag" : "tag meta-tag";
+        button.textContent = label;
+        button.title = kind === "rss" ? "RSS category" : "Webpage meta tag";
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          onTagSelect(label);
+        });
+        tags.appendChild(button);
+      }
+      card.appendChild(tags);
+    }
+
+    if (a.keywords.length) {
+      const keywordSection = document.createElement("section");
+      keywordSection.className = "keyword-list";
+      const heading = document.createElement("strong");
+      heading.textContent = "Keywords";
+      const list = document.createElement("ul");
+      for (const keyword of a.keywords) {
+        const item = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = keyword;
+        button.title = "Filter articles by this keyword";
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          onTagSelect(keyword);
+        });
+        item.appendChild(button);
+        list.appendChild(item);
+      }
+      keywordSection.append(heading, list);
+      card.appendChild(keywordSection);
+    }
+
+    const open = (): void => {
+      openModal(ui, a);
+      onArticleOpen(a.id);
+    };
+    card.addEventListener("click", open);
+    card.addEventListener("keydown", (e: KeyboardEvent) => {
+      if (e.target !== card) return;
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        open();
+      }
+    });
+    box.appendChild(card);
+  }
+}

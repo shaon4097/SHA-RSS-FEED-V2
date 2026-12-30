@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "outDir": "./.test-dist"
+  },
+  "include": [
+    "index.ts",
+    "result.ts",
+    "settings.ts",
+    "xmlLexerTransitionTable.ts",
+    "feedBuilderTransitionTable.ts",
+    "feedTestFixtures.ts",
+    "parser.test.ts",
+    "parser/**/*.ts",
+    "fsm/src/**/*.ts",
+    "fsm/tests/**/*.ts"
+  ],
+  "exclude": ["dist", ".test-dist", "node_modules"]
+}

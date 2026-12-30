@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<rss><channel><title>T</title>
+  <item><title>One</title><guid>1</guid></item>
+  <item><title><![CDATA[Two & more]]></title><guid>2</guid></item>
+</channel></rss>

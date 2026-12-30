@@ -1,0 +1,167 @@
+[
+  {
+    "id": "fp-001",
+    "expected": false,
+    "difficulty": "hard",
+    "reason": "Technology product named Apple Health",
+    "title": "Apple Health app receives a major software update",
+    "summary": "The new consumer application adds fitness widgets.",
+    "tags": ["technology"],
+    "metaTags": ["health app"],
+    "keywords": ["apple", "software"]
+  },
+  {
+    "id": "fp-002",
+    "expected": false,
+    "difficulty": "hard",
+    "reason": "Hospital is used as a location, not a medical topic",
+    "title": "Celebrity visits fans outside a hospital",
+    "summary": "The film star signed photographs for supporters.",
+    "tags": ["entertainment"],
+    "metaTags": [],
+    "keywords": ["celebrity", "hospital"]
+  },
+  {
+    "id": "fp-003",
+    "expected": false,
+    "difficulty": "medium",
+    "reason": "Marketing word viral, not a virus",
+    "title": "The new advertisement becomes a viral internet campaign",
+    "summary": "Marketing analysts describe unprecedented online reach.",
+    "tags": ["marketing"],
+    "metaTags": [],
+    "keywords": ["viral", "advertisement"]
+  },
+  {
+    "id": "fp-004",
+    "expected": false,
+    "difficulty": "medium",
+    "reason": "Hospital merger is a business story",
+    "title": "Two private hospital chains announce a merger",
+    "summary": "The agreement is subject to antitrust review.",
+    "tags": ["business"],
+    "metaTags": [],
+    "keywords": ["hospital", "merger"]
+  },
+  {
+    "id": "fp-005",
+    "expected": false,
+    "difficulty": "easy",
+    "reason": "No medical subject despite a broad health term",
+    "title": "Education department releases school health menu",
+    "summary": "The menu is part of a nutrition campaign for children.",
+    "tags": ["education"],
+    "metaTags": [],
+    "keywords": ["school"]
+  },
+  {
+    "id": "fp-006",
+    "expected": false,
+    "difficulty": "hard",
+    "reason": "Drug is used as a literal non-medical word",
+    "title": "Police seize a shipment of a narcotic drug",
+    "summary": "Authorities are investigating the illegal cargo.",
+    "tags": ["crime"],
+    "metaTags": [],
+    "keywords": ["drug", "police"]
+  },
+  {
+    "id": "fp-007",
+    "expected": false,
+    "difficulty": "hard",
+    "reason": "Insurance story uses medical terms as policy context",
+    "title": "Insurer changes coverage for medical consultations",
+    "summary": "The policy update affects consumer premium costs.",
+    "tags": ["finance"],
+    "metaTags": [],
+    "keywords": ["medical", "insurance"]
+  },
+  {
+    "id": "fn-001",
+    "expected": true,
+    "difficulty": "medium",
+    "reason": "Rare disease name",
+    "title": "Researchers report new progress in Fabry disease",
+    "summary": "A clinical trial evaluates a novel enzyme replacement.",
+    "tags": ["cardiology"],
+    "metaTags": [],
+    "keywords": ["fabry", "trial"]
+  },
+  {
+    "id": "fn-002",
+    "expected": true,
+    "difficulty": "hard",
+    "reason": "Clinical term expressed without a broad health keyword",
+    "title": "Measles cases rise across three regions",
+    "summary": "Public health officials recommend vaccination.",
+    "tags": ["outbreak"],
+    "metaTags": [],
+    "keywords": ["measles"]
+  },
+  {
+    "id": "fn-003",
+    "expected": true,
+    "difficulty": "hard",
+    "reason": "Treatment phrase needs contextual matching",
+    "title": "New therapy restores movement after spinal cord injury",
+    "summary": "An experimental procedure improved mobility in a trial.",
+    "tags": ["neurology"],
+    "metaTags": [],
+    "keywords": ["therapy", "mobility"]
+  },
+  {
+    "id": "fn-004",
+    "expected": true,
+    "difficulty": "medium",
+    "reason": "Specific condition appears in the article body",
+    "title": "Hospital reports first successful aortic valve procedure",
+    "summary": "The surgical team describes a minimally invasive operation.",
+    "tags": ["cardiology"],
+    "metaTags": [],
+    "keywords": ["valve", "operation"]
+  },
+  {
+    "id": "fn-005",
+    "expected": true,
+    "difficulty": "medium",
+    "reason": "Rare infectious disease outbreak",
+    "title": "WHO confirms outbreak of Nipah virus",
+    "summary": "Health authorities begin contact tracing and isolation.",
+    "tags": ["infectious disease"],
+    "metaTags": [],
+    "keywords": ["nipah", "outbreak"]
+  },
+  {
+    "id": "fn-006",
+    "expected": true,
+    "difficulty": "easy",
+    "reason": "Clear cancer news",
+    "title": "Cancer immunotherapy improves survival in trial",
+    "summary": "The Phase III study reported longer progression-free survival.",
+    "tags": ["oncology"],
+    "metaTags": [],
+    "keywords": ["cancer", "immunotherapy"]
+  },
+  {
+    "id": "fn-007",
+    "expected": true,
+    "difficulty": "easy",
+    "reason": "Clear diabetes news",
+    "title": "New insulin monitor lowers blood sugar fluctuations",
+    "summary": "The device is intended for adults with diabetes.",
+    "tags": ["diabetes"],
+    "metaTags": [],
+    "keywords": ["insulin", "blood sugar"]
+  },
+  {
+    "id": "fn-008",
+    "expected": true,
+    "difficulty": "hard",
+    "reason": "Medical incident in a policy context",
+    "title": "Government expands cardiac rehabilitation funding",
+    "summary": "The policy covers recovery support after heart surgery.",
+    "tags": ["public health"],
+    "metaTags": [],
+    "keywords": ["rehabilitation", "cardiac"]
+  }
+]

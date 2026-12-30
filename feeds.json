@@ -1,0 +1,293 @@
+[
+  {
+    "id": "medical-terms-dataset",
+    "name": "Medical Terms Dataset",
+    "url": "local://Dataset/medical_terms.db",
+    "topic": "reference",
+    "metadata": {
+      "country": "International",
+      "publisher": "U.S. National Library of Medicine",
+      "sourceType": "core-journal"
+    },
+    "chain": "direct"
+  },
+  {
+    "id": "patient-info",
+    "name": "Patient.info",
+    "url": "https://patient.info/health/rss",
+    "topic": "medical",
+    "metadata": {
+      "country": "UK",
+      "publisher": "Patient.info",
+      "sourceType": "other"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "nhs-digital",
+    "name": "NHS Digital Blogs",
+    "url": "https://digital.nhs.uk/feed/all-blog-feed.xml",
+    "topic": "medical",
+    "metadata": {
+      "country": "UK",
+      "publisher": "NHS Digital",
+      "sourceType": "other"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "medical-xpress",
+    "name": "Medical Xpress",
+    "url": "https://medicalxpress.com/rss-feed/",
+    "topic": "discovery",
+    "metadata": {
+      "country": "USA",
+      "publisher": "Medical Xpress",
+      "sourceType": "news"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "nature-medicine",
+    "name": "Nature Medicine",
+    "url": "https://www.nature.com/nm.rss",
+    "topic": "medical",
+    "metadata": {
+      "country": "UK",
+      "publisher": "Nature Medicine",
+      "sourceType": "core-journal"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "bmj",
+    "name": "The BMJ",
+    "url": "https://www.bmj.com/rss/recent.xml",
+    "topic": "medical",
+    "metadata": {
+      "country": "UK",
+      "language": "en",
+      "publisher": "BMJ",
+      "sourceType": "core-journal"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "science-daily-health",
+    "name": "ScienceDaily Health & Medicine",
+    "url": "https://www.sciencedaily.com/rss/health_medicine.xml",
+    "topic": "discovery",
+    "metadata": {
+      "country": "USA",
+      "publisher": "ScienceDaily",
+      "sourceType": "news"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "et-health",
+    "name": "ET HealthWorld",
+    "url": "https://health.economictimes.indiatimes.com/rss/topstories",
+    "topic": "medical",
+    "metadata": {
+      "country": "India",
+      "publisher": "ET HealthWorld",
+      "sourceType": "news"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "health-resource-4u",
+    "name": "HealthResource4U",
+    "url": "https://www.healthresource4u.com/feed",
+    "topic": "medical",
+    "metadata": {
+      "country": "India",
+      "publisher": "HealthResource4U",
+      "sourceType": "other"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "deutsches-arzteblatt",
+    "name": "Deutsches Ärzteblatt",
+    "url": "https://www.aerzteblatt.de/rss/news",
+    "topic": "medical",
+    "metadata": {
+      "country": "Germany",
+      "language": "de",
+      "publisher": "Deutsches Ärzteblatt",
+      "sourceType": "core-journal"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "fda-drugs",
+    "name": "FDA Drugs",
+    "url": "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/drugs/rss.xml",
+    "topic": "drug",
+    "metadata": {
+      "country": "USA",
+      "language": "en",
+      "publisher": "U.S. FDA",
+      "sourceType": "other"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "fda-recalls",
+    "name": "FDA Recalls",
+    "url": "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/recalls/rss.xml",
+    "topic": "drug",
+    "metadata": {
+      "country": "USA",
+      "language": "en",
+      "publisher": "U.S. FDA",
+      "sourceType": "other"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "indian-express-health",
+    "name": "The Indian Express — Health",
+    "url": "https://indianexpress.com/section/lifestyle/health/feed/",
+    "topic": "medical",
+    "metadata": {
+      "country": "India",
+      "language": "en",
+      "publisher": "The Indian Express",
+      "sourceType": "news"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "indian-express-health-wellness",
+    "name": "The Indian Express — Health & Wellness",
+    "url": "https://indianexpress.com/section/health-wellness/feed/",
+    "topic": "medical",
+    "metadata": {
+      "country": "India",
+      "language": "en",
+      "publisher": "The Indian Express",
+      "sourceType": "news"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "indian-express-explained-health",
+    "name": "The Indian Express — Explained Health",
+    "url": "https://indianexpress.com/section/explained/explained-health/feed/",
+    "topic": "medical",
+    "metadata": {
+      "country": "India",
+      "language": "en",
+      "publisher": "The Indian Express",
+      "sourceType": "news"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "hindustan-times-health",
+    "name": "Hindustan Times — Health",
+    "url": "https://www.hindustantimes.com/feeds/rss/lifestyle/health/rssfeed.xml",
+    "topic": "medical",
+    "metadata": {
+      "country": "India",
+      "language": "en",
+      "publisher": "Hindustan Times",
+      "sourceType": "news"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "hindustan-times-public-health",
+    "name": "Hindustan Times — Public Health",
+    "url": "https://www.hindustantimes.com/feeds/rss/ht-insight/public-health/rssfeed.xml",
+    "topic": "medical",
+    "metadata": {
+      "country": "India",
+      "language": "en",
+      "publisher": "Hindustan Times",
+      "sourceType": "news"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "china-news-service-health",
+    "name": "China News Service — Health",
+    "url": "https://www.chinanews.com.cn/rss/jk.xml",
+    "topic": "medical",
+    "metadata": {
+      "country": "China",
+      "language": "zh",
+      "publisher": "China News Service",
+      "sourceType": "news"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "china-news-service-life",
+    "name": "China News Service — Lifestyle",
+    "url": "https://www.chinanews.com.cn/rss/life.xml",
+    "topic": "medical",
+    "metadata": {
+      "country": "China",
+      "language": "zh",
+      "publisher": "China News Service",
+      "sourceType": "news"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "one-health-bangladesh",
+    "name": "One Health Bangladesh",
+    "url": "https://onehealthbd.org/feed/",
+    "topic": "medical",
+    "metadata": {
+      "country": "Bangladesh",
+      "language": "en",
+      "publisher": "One Health Bangladesh",
+      "sourceType": "other"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "mayfair-wellness",
+    "name": "Mayfair Wellness Clinic",
+    "url": "https://mayfair.com.bd/feed/",
+    "topic": "medical",
+    "metadata": {
+      "country": "Bangladesh",
+      "language": "en",
+      "publisher": "Mayfair Wellness Clinic",
+      "sourceType": "other"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "express-tribune-health",
+    "name": "The Express Tribune — Health",
+    "url": "https://tribune.com.pk/feed/health",
+    "topic": "medical",
+    "metadata": {
+      "country": "Pakistan",
+      "language": "en",
+      "publisher": "The Express Tribune",
+      "sourceType": "news"
+    },
+    "chain": "full"
+  },
+  {
+    "id": "straits-times-life",
+    "name": "The Straits Times — Life",
+    "url": "https://www.straitstimes.com/news/life/rss.xml",
+    "topic": "medical",
+    "metadata": {
+      "country": "Singapore",
+      "language": "en",
+      "publisher": "The Straits Times",
+      "sourceType": "news"
+    },
+    "chain": "full"
+  }
+]
