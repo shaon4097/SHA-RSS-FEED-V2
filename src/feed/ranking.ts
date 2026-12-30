@@ -7,13 +7,14 @@ import type { Db } from "../db/sql.js";
 import { normalizeMedicalText } from "./phraseMatcher.js";
 import { loadMedicalTermIndex } from "./medicalTermIndex.js";
 import {
+  buildMedicalArticleIndex,
+  calculateBm25Score,
   calculateNoveltyScore,
   calculatePageRankHits,
   calculateRelevanceScore,
   calculateSourceQuality,
   calculateTimeRelevancy,
   calculateUserPreference,
-  collectArticleTerms,
 } from "./rankingCriteria.js";
 import { getRelevanceThreshold } from "./relevanceThreshold.js";
 import { getRankingWeights } from "./rankingWeights.js";
@@ -37,14 +38,32 @@ export async function rankMedicalArticles(
   const rankable = await listRankableArticles(db, region);
   if (!rankable.ok) return rankable;
   const sourceArticles = rankable.value;
-  const sourceTerms = new Map(
-    sourceArticles.map((article) => [article.id, collectArticleTerms(article, medicalTerms)]),
-  );
+  const medicalArticleIndex = buildMedicalArticleIndex(sourceArticles, medicalTerms);
+  const featuresById = new Map(sourceArticles.map((article) => {
+    const annotation = medicalArticleIndex.annotationsByArticleId.get(article.id);
+    if (!annotation) return [article.id, {
+      terms: new Set<string>(),
+      relevancy: 0,
+      bm25: 0,
+      context: 0,
+      evidence: 0,
+      nonMedicalPenalty: 0,
+    }] as const;
+    const bm25 = calculateBm25Score(article.id, medicalArticleIndex, medicalTerms);
+    const relevancy = bm25 === 0
+      ? 0
+      : calculateRelevanceScore(bm25, annotation.contextScore, annotation.evidenceScore, annotation.nonMedicalPenalty);
+    return [article.id, {
+      terms: annotation.terms,
+      relevancy,
+      bm25,
+      context: annotation.contextScore,
+      evidence: annotation.evidenceScore,
+      nonMedicalPenalty: annotation.nonMedicalPenalty,
+    }] as const;
+  }));
   const relevanceById = new Map(
-    sourceArticles.map((article) => [
-      article.id,
-      calculateRelevanceScore(sourceTerms.get(article.id) ?? new Set(), medicalTerms),
-    ]),
+    [...featuresById].map(([articleId, features]) => [articleId, features.relevancy]),
   );
 
   const thresholdResult = await getRelevanceThreshold(db);
@@ -58,12 +77,13 @@ export async function rankMedicalArticles(
   const interestTerms = new Set(interests.map(normalizeMedicalText).filter(Boolean));
   const termsById = new Map(articles.map((article) => [
     article.id,
-    sourceTerms.get(article.id) ?? new Set<string>(),
+    featuresById.get(article.id)?.terms ?? new Set<string>(),
   ]));
 
   const scored = articles.map((article) => {
+    const features = featuresById.get(article.id);
     const terms = termsById.get(article.id) ?? new Set<string>();
-    const relevancy = relevanceById.get(article.id) ?? 0;
+    const relevancy = features?.relevancy ?? 0;
     const novelty = calculateNoveltyScore(article, terms, articles, termsById);
     const timeRelevancy = calculateTimeRelevancy(article.publishedAt, now);
     const pageRank = pageRankById.get(article.id) ?? 0;
@@ -71,6 +91,10 @@ export async function rankMedicalArticles(
     const userPreference = calculateUserPreference(terms, interestTerms);
     const scoreBreakdown = {
       relevancy,
+      clinicalBm25: features?.bm25 ?? 0,
+      context: features?.context ?? 0,
+      evidence: features?.evidence ?? 0,
+      nonMedicalPenalty: features?.nonMedicalPenalty ?? 0,
       novelty,
       timeRelevancy,
       pageRank,

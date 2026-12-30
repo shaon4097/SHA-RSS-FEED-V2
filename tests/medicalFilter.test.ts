@@ -73,6 +73,22 @@ test("medical article filter uses current database weights and ignores body-only
   assert.equal(isMedicalArticle(bodyOnlyMedicalMention, updatedIndex), false);
 });
 
+test("medical articles with entertainment metadata receive a soft penalty, not a hard rejection", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  must(await initSchema(db));
+  t.after(() => db.close());
+  addTerm(db, "cancer", 0.9);
+  const index = must(await loadMedicalTermIndex(db));
+  const celebrityHealthStory = article({
+    title: "Celebrity cancer treatment update",
+    tags: ["Entertainment", "Celebrity"],
+  });
+
+  const score = scoreMedicalArticle(celebrityHealthStory, index);
+  assert.ok(score < 0.9 && score >= 0.3);
+  assert.equal(isMedicalArticle(celebrityHealthStory, index), true);
+});
+
 interface FilterFixture {
   readonly id: string;
   readonly expected: boolean;

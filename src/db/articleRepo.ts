@@ -103,18 +103,17 @@ interface Read<X extends Shape> {
   readonly row: RowOf<typeof ARTICLE_ROW & X>;
 }
 
-/** Reads articles with `extra` columns, decodes their tag lists, keeps the medical ones. */
+/** Reads articles with `extra` columns, decodes tag lists, and optionally filters to medical ones. */
 async function readArticles<X extends Shape>(
   db: Db,
   what: string,
   sql: string,
   params: Params,
   extra: X,
+  filterMedical = true,
 ): Promise<Result<Array<Read<X>>, AppError>> {
   const rows = await dbRows(db, what, sql, params, { ...ARTICLE_ROW, ...extra });
   if (!rows.ok) return rows;
-  const filterThreshold = await getMedicalFilterThreshold(db);
-  if (!filterThreshold.ok) return filterThreshold;
   const decoded = await dbRun(`${what} (tags)`, () =>
     rows.value.map((row): Read<X> => ({
       row,
@@ -126,7 +125,9 @@ async function readArticles<X extends Shape>(
     })),
   );
   if (!decoded.ok) return decoded;
-  if (decoded.value.length === 0) return ok([]);
+  if (!filterMedical || decoded.value.length === 0) return ok(decoded.value);
+  const filterThreshold = await getMedicalFilterThreshold(db);
+  if (!filterThreshold.ok) return filterThreshold;
   const medicalTerms = await loadMedicalTermIndex(db);
   if (!medicalTerms.ok) return medicalTerms;
   return ok(decoded.value.filter((read) =>
@@ -169,7 +170,7 @@ export async function listRankableArticles(db: Db, region: string | null = null)
     WHERE lower(f.topic) IN ('medical', 'drug', 'discovery') AND a.ts >= ?
       AND (? IS NULL OR lower(json_extract(f.metadata, '$.country')) = lower(?))
     ORDER BY a.ts DESC, a.id DESC LIMIT ?`,
-  [articleCutoff(), region, region, settings.ranking.maxCandidates * 4], RANKABLE_EXTRA);
+  [articleCutoff(), region, region, settings.ranking.maxCandidates * 4], RANKABLE_EXTRA, false);
   if (!read.ok) return read;
   const articles = read.value.map(({ article, row }) => ({
     ...article, feedName: row.feedName, publishedAt: row.publishedAt, sourceType: row.sourceType,

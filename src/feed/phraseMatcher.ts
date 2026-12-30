@@ -63,8 +63,13 @@ export class MedicalPhraseMatcher {
   }
 
   matches(text: string): Set<string> {
+    return new Set(this.countMatches(text).keys());
+  }
+
+  /** Return occurrence counts for each normalized phrase, respecting the same word boundaries as matches(). */
+  countMatches(text: string): Map<string, number> {
     const normalized = normalizeMedicalText(text);
-    const found = new Set<string>();
+    const found = new Map<string, number>();
     let current = this.root;
 
     let index = 0;
@@ -76,7 +81,9 @@ export class MedicalPhraseMatcher {
         const start = index - term.length + 1;
         const before = normalized[start - 1] ?? " ";
         const after = normalized[index + 1] ?? " ";
-        if (!isWordCharacter(before) && !isWordCharacter(after)) found.add(term);
+        if (!isWordCharacter(before) && !isWordCharacter(after)) {
+          found.set(term, (found.get(term) ?? 0) + 1);
+        }
       }
       index++;
     }

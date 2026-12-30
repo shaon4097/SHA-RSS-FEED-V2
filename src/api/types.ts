@@ -30,6 +30,10 @@ export interface RankedArticleResponse extends ArticleResponse {
   score: number;
   scoreBreakdown: {
     relevancy: number;
+    clinicalBm25: number;
+    context: number;
+    evidence: number;
+    nonMedicalPenalty: number;
     novelty: number;
     timeRelevancy: number;
     pageRank: number;

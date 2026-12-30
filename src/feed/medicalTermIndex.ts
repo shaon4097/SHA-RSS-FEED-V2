@@ -42,10 +42,21 @@ export async function loadMedicalTermIndex(db: Db): Promise<Result<MedicalTermIn
 
 /** Match normalized vocabulary phrases, including scripts that do not use spaces between words. */
 export function medicalTermMatches(text: string, index: MedicalTermIndex): Set<string> {
-  const matches = index.matcher.matches(text);
+  return new Set(medicalTermCounts(text, index).keys());
+}
+
+/** Match normalized vocabulary phrases and retain their occurrence counts. */
+export function medicalTermCounts(text: string, index: MedicalTermIndex): Map<string, number> {
+  const counts = index.matcher.countMatches(text);
   const normalized = normalizeMedicalText(text);
   for (const term of index.substringTerms) {
-    if (normalized.includes(term)) matches.add(term);
+    let count = 0;
+    let offset = normalized.indexOf(term);
+    while (offset !== -1) {
+      count++;
+      offset = normalized.indexOf(term, offset + term.length);
+    }
+    if (count > 0) counts.set(term, count);
   }
-  return matches;
+  return counts;
 }

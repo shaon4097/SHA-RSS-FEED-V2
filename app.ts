@@ -53,7 +53,10 @@ const isArticleList = (value: unknown): value is ArticleResponse[] => Array.isAr
 
 const isScoreBreakdown = (value: unknown): boolean =>
   isRecord(value)
-  && ["relevancy", "novelty", "timeRelevancy", "pageRank", "systemPreference", "userPreference"]
+  && [
+    "relevancy", "clinicalBm25", "context", "evidence", "nonMedicalPenalty",
+    "novelty", "timeRelevancy", "pageRank", "systemPreference", "userPreference",
+  ]
     .every((factor) => typeof value[factor] === "number");
 
 const isRankedArticleList = (value: unknown): value is RankedArticleResponse[] =>

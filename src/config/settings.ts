@@ -36,6 +36,35 @@ export const settings = {
   },
   ranking: {
     maxCandidates: 500,
+    bm25: {
+      k1: 1.2,
+      b: 0.75,
+      titleBoost: 3,
+      summaryBoost: 2,
+      bodyBoost: 1,
+      metadataBoost: 1.5,
+      saturation: 1,
+    },
+    relevanceBlend: {
+      bm25: 0.70,
+      context: 0.20,
+      evidence: 0.10,
+    },
+    contextSignalGroups: [
+      ["clinical-care", ["patient", "diagnosis", "treatment", "therapy", "symptom", "procedure", "clinical care"]],
+      ["research", ["clinical trial", "study", "research", "cohort"]],
+      ["public-health", ["vaccine", "vaccination", "screening", "prevention", "outbreak", "public health"]],
+    ] as const,
+    evidenceSignalGroups: [
+      ["controlled-research", ["randomized controlled trial", "clinical trial", "cohort study", "case-control study"]],
+      ["synthesis", ["systematic review", "meta-analysis"]],
+      ["practice-guidance", ["clinical guideline", "guideline", "consensus statement", "peer reviewed"]],
+    ] as const,
+    nonMedicalTopicTerms: [
+      "business", "crime", "education", "entertainment", "finance", "marketing",
+      "politics", "sports", "technology", "celebrity", "fashion", "film", "music",
+    ],
+    nonMedicalTopicPenalty: 0.70,
     termWeights: {
       generic: 0.35,
       category: {

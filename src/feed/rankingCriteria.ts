@@ -1,22 +1,218 @@
 import { settings } from "../config/settings.js";
 import type { RankableArticle } from "../db/articleRepo.js";
 import { MedicalPhraseMatcher, normalizeMedicalText } from "./phraseMatcher.js";
-import { medicalTermMatches, type MedicalTermIndex } from "./medicalTermIndex.js";
+import { medicalTermCounts, type MedicalTermIndex } from "./medicalTermIndex.js";
+import { calculateNonMedicalPenalty } from "./nonMedicalSignals.js";
 
-/** Collect the unique metadata and medical phrases used by relevance and novelty. */
-export function collectArticleTerms(article: RankableArticle, medicalTerms: MedicalTermIndex): Set<string> {
+type MedicalField = "title" | "summary" | "body" | "metadata";
+
+interface TermFrequencies {
+  readonly title: number;
+  readonly summary: number;
+  readonly body: number;
+  readonly metadata: number;
+}
+
+export interface ArticleAnnotation {
+  readonly terms: ReadonlySet<string>;
+  readonly frequenciesByTerm: ReadonlyMap<string, TermFrequencies>;
+  readonly fieldLengths: Readonly<Record<MedicalField, number>>;
+  readonly contextScore: number;
+  readonly evidenceScore: number;
+  readonly nonMedicalPenalty: number;
+}
+
+export interface MedicalArticleIndex {
+  readonly annotationsByArticleId: ReadonlyMap<number, ArticleAnnotation>;
+  readonly postingsByTerm: ReadonlyMap<string, ReadonlyMap<number, TermFrequencies>>;
+  readonly averageFieldLengths: Readonly<Record<MedicalField, number>>;
+  readonly documentCount: number;
+}
+
+const FIELDS: readonly MedicalField[] = ["title", "summary", "body", "metadata"];
+const CONTEXT_MATCHERS = settings.ranking.contextSignalGroups.map(
+  ([, terms]) => new MedicalPhraseMatcher(terms),
+);
+const EVIDENCE_MATCHERS = settings.ranking.evidenceSignalGroups.map(
+  ([, terms]) => new MedicalPhraseMatcher(terms),
+);
+
+function normalizedLength(text: string): number {
+  const normalized = normalizeMedicalText(text);
+  return normalized ? normalized.split(" ").length : 0;
+}
+
+function allArticleText(article: RankableArticle): string {
+  return [
+    article.title,
+    article.summary,
+    article.body,
+    ...article.tags,
+    ...article.metaTags,
+    ...article.keywords,
+  ].join(" ");
+}
+
+function scoreSignalGroups(text: string, matchers: readonly MedicalPhraseMatcher[]): number {
+  if (matchers.length === 0) return 0;
+  const matchedGroups = matchers.filter((matcher) => matcher.matches(text).size > 0).length;
+  return matchedGroups / matchers.length;
+}
+
+/** Annotate medical concepts by field while retaining non-medical metadata terms for personalization. */
+export function annotateArticle(article: RankableArticle, medicalTerms: MedicalTermIndex): ArticleAnnotation {
+  const metadata = [...article.tags, ...article.metaTags, ...article.keywords].join(" ");
+  const fieldText: Readonly<Record<MedicalField, string>> = {
+    title: article.title,
+    summary: article.summary,
+    body: article.body,
+    metadata,
+  };
+  const frequenciesByField = new Map<MedicalField, Map<string, number>>();
   const terms = new Set(
     [...article.tags, ...article.metaTags, ...article.keywords]
       .map(normalizeMedicalText)
       .filter(Boolean),
   );
-  const text = [article.title, article.summary, article.body].map(normalizeMedicalText).filter(Boolean).join(" ");
-  for (const matched of medicalTermMatches(text, medicalTerms)) terms.add(matched);
-  return terms;
+  const fieldLengths: Record<MedicalField, number> = {
+    title: normalizedLength(article.title),
+    summary: normalizedLength(article.summary),
+    body: normalizedLength(article.body),
+    metadata: normalizedLength(metadata),
+  };
+
+  for (const field of FIELDS) {
+    const frequencies = medicalTermCounts(fieldText[field], medicalTerms);
+    frequenciesByField.set(field, frequencies);
+    for (const term of frequencies.keys()) terms.add(term);
+  }
+
+  const frequenciesByTerm = new Map<string, TermFrequencies>();
+  const uniqueTerms = new Set(FIELDS.flatMap((field) => [...(frequenciesByField.get(field)?.keys() ?? [])]));
+  for (const term of uniqueTerms) {
+    frequenciesByTerm.set(term, {
+      title: frequenciesByField.get("title")?.get(term) ?? 0,
+      summary: frequenciesByField.get("summary")?.get(term) ?? 0,
+      body: frequenciesByField.get("body")?.get(term) ?? 0,
+      metadata: frequenciesByField.get("metadata")?.get(term) ?? 0,
+    });
+  }
+
+  const text = allArticleText(article);
+  return {
+    terms,
+    frequenciesByTerm,
+    fieldLengths,
+    contextScore: scoreSignalGroups(text, CONTEXT_MATCHERS),
+    evidenceScore: scoreSignalGroups(text, EVIDENCE_MATCHERS),
+    nonMedicalPenalty: calculateNonMedicalPenalty(article),
+  };
+}
+
+/** Build the per-request inverted index used for candidate retrieval statistics and BM25 scoring. */
+export function buildMedicalArticleIndex(
+  articles: readonly RankableArticle[],
+  medicalTerms: MedicalTermIndex,
+): MedicalArticleIndex {
+  const annotationsByArticleId = new Map<number, ArticleAnnotation>();
+  const postingsByTerm = new Map<string, Map<number, TermFrequencies>>();
+  const fieldLengthTotals: Record<MedicalField, number> = { title: 0, summary: 0, body: 0, metadata: 0 };
+
+  for (const article of articles) {
+    const annotation = annotateArticle(article, medicalTerms);
+    annotationsByArticleId.set(article.id, annotation);
+    for (const field of FIELDS) fieldLengthTotals[field] += annotation.fieldLengths[field];
+    for (const [term, frequencies] of annotation.frequenciesByTerm) {
+      let postings = postingsByTerm.get(term);
+      if (!postings) {
+        postings = new Map();
+        postingsByTerm.set(term, postings);
+      }
+      postings.set(article.id, frequencies);
+    }
+  }
+
+  const documentCount = articles.length;
+  const averageFieldLengths: Record<MedicalField, number> = {
+    title: documentCount === 0 ? 0 : fieldLengthTotals.title / documentCount,
+    summary: documentCount === 0 ? 0 : fieldLengthTotals.summary / documentCount,
+    body: documentCount === 0 ? 0 : fieldLengthTotals.body / documentCount,
+    metadata: documentCount === 0 ? 0 : fieldLengthTotals.metadata / documentCount,
+  };
+
+  return { annotationsByArticleId, postingsByTerm, averageFieldLengths, documentCount };
+}
+
+function bm25TermFrequency(
+  termFrequency: number,
+  documentLength: number,
+  averageLength: number,
+  k1: number,
+  b: number,
+): number {
+  if (termFrequency === 0 || averageLength === 0) return 0;
+  const normalization = k1 * (1 - b + b * documentLength / averageLength);
+  return termFrequency * (k1 + 1) / (termFrequency + normalization);
+}
+
+/** Fielded BM25 using title, summary, body, and curated metadata frequencies. */
+export function calculateBm25Score(
+  articleId: number,
+  index: MedicalArticleIndex,
+  medicalTerms: MedicalTermIndex,
+): number {
+  const annotation = index.annotationsByArticleId.get(articleId);
+  if (!annotation || index.documentCount === 0) return 0;
+  const { k1, b, titleBoost, summaryBoost, bodyBoost, metadataBoost, saturation } = settings.ranking.bm25;
+  const fieldBoosts: Readonly<Record<MedicalField, number>> = {
+    title: titleBoost,
+    summary: summaryBoost,
+    body: bodyBoost,
+    metadata: metadataBoost,
+  };
+  let rawScore = 0;
+  let maxTermWeight = 0;
+
+  for (const [term, frequencies] of annotation.frequenciesByTerm) {
+    const postings = index.postingsByTerm.get(term);
+    const termWeight = medicalTerms.weightByTerm.get(term) ?? 0;
+    if (!postings || termWeight === 0) continue;
+    maxTermWeight = Math.max(maxTermWeight, termWeight);
+    const documentFrequency = postings.size;
+    // Keep common medical concepts useful without removing the inverse-frequency preference for rare terms.
+    const inverseDocumentFrequency = 1
+      + Math.log((index.documentCount + 0.5) / (documentFrequency + 0.5));
+    for (const field of FIELDS) {
+      rawScore += termWeight * inverseDocumentFrequency * fieldBoosts[field]
+        * bm25TermFrequency(
+          frequencies[field],
+          annotation.fieldLengths[field],
+          index.averageFieldLengths[field],
+          k1,
+          b,
+        );
+    }
+  }
+
+  if (rawScore <= 0) return 0;
+  // The vocabulary weight remains an upper bound after BM25 saturation.
+  return Math.min(rawScore / (rawScore + saturation), maxTermWeight);
+}
+
+/** Blend normalized BM25 and supporting signals; the penalty can only lower the result. */
+export function calculateRelevanceScore(
+  bm25: number,
+  context: number,
+  evidence: number,
+  penalty: number,
+): number {
+  const blend = settings.ranking.relevanceBlend;
+  const combined = bm25 * blend.bm25 + context * blend.context + evidence * blend.evidence;
+  return Math.max(0, Math.min(1, combined * (1 - penalty)));
 }
 
 /** Calculate normalized PageRank from unique article-title mentions in RSS bodies. */
-export function calculatePageRankHits(articles: RankableArticle[]): Map<number, number> {
+export function calculatePageRankHits(articles: readonly RankableArticle[]): Map<number, number> {
   const count = articles.length;
   if (count === 0) return new Map();
 
@@ -71,21 +267,11 @@ export function calculatePageRankHits(articles: RankableArticle[]): Map<number, 
   ]));
 }
 
-/** Relevance is the weighted share of an article's unique terms found in the medical vocabulary. */
-export function calculateRelevanceScore(terms: ReadonlySet<string>, medicalTerms: MedicalTermIndex): number {
-  if (terms.size === 0) return 0;
-  let weightedMedicalCount = 0;
-  for (const term of terms) {
-    weightedMedicalCount += medicalTerms.weightByTerm.get(normalizeMedicalText(term)) ?? 0;
-  }
-  return Math.min(1, weightedMedicalCount / terms.size);
-}
-
 /** Novelty is one minus the greatest Jaccard similarity to an older article. */
 export function calculateNoveltyScore(
   article: RankableArticle,
   terms: ReadonlySet<string>,
-  articles: RankableArticle[],
+  articles: readonly RankableArticle[],
   termsById: ReadonlyMap<number, ReadonlySet<string>>,
 ): number {
   let maxSimilarity = 0;
