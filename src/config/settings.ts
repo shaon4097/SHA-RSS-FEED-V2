@@ -60,7 +60,9 @@ export const settings = {
     normalizedScoreMax: 0.99,
     systemPreference: {
       coreJournal: 1,
+      institution: 0.85,
       news: 0.6,
+      blog: 0.3,
       other: 0.2,
     },
   },

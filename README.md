@@ -65,6 +65,8 @@ npm run dev
 
 Medical filtering and article ranking read the same live `medical_terms` vocabulary from SQLite on each request; they no longer maintain a separate hardcoded list of medical phrases. The filter uses only title, summary and article metadata, while ranking also checks the stored article body. Matching uses the shared normalized phrase matcher and each term's stored weight. PageRank remains an independent article-level ranking factor; the global ranking weights decide how relevance and PageRank combine. A term weight must be between 0 and 1.
 
+`src/feed/rankingCriteria.ts` defines the individual scores for relevance, novelty, recency, title-mention PageRank, source quality and user interests. Source-quality defaults are core journal/journal `1.0`, institution `0.85`, news `0.6`, blog `0.3` and other `0.2`; these are initial heuristics, not external quality ratings. Region selection and cross-feed duplicate removal happen before scoring rather than acting as score multipliers.
+
 An optional local medical dataset can still be imported into the same SQLite vocabulary and reference feed:
 
 ```sh
