@@ -7,7 +7,7 @@ import { isMedicalArticle, scoreMedicalArticle } from "../src/feed/medicalFilter
 import { initSchema } from "../src/db/database.js";
 import { evaluateStoredClassificationSamples, saveClassificationSample } from "../src/feed/classificationCorpus.js";
 import { bootstrapMedicalTermsJson } from "../src/feed/medicalTermsJson.js";
-import { loadMedicalTermIndex } from "../src/feed/medicalTermIndex.js";
+import { loadMedicalTermIndex, medicalTermMatches } from "../src/feed/medicalTermIndex.js";
 import { normalizeMedicalText } from "../src/feed/phraseMatcher.js";
 import { prepareStatement } from "../src/db/sql.js";
 import { must } from "./must.js";
@@ -40,6 +40,42 @@ test("medical article filter accepts database terms from metadata, including Chi
   assert.equal(isMedicalArticle(article({ title: "Cardiology research update" }), index), true);
   assert.equal(isMedicalArticle(article({ tags: ["Public Health"] }), index), true);
   assert.equal(isMedicalArticle(article({ title: "中国疾病治疗新进展" }), index), true);
+});
+
+test("medical terminology maps synonyms and abbreviations to categorized canonical concepts", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  must(await initSchema(db));
+  t.after(() => db.close());
+  db.prepare(`
+    INSERT INTO medical_terms
+      (term, normalized_term, category, weight, source_name, source_url, synonyms, abbreviations, updated_at)
+    VALUES ('Myocardial infarction', 'myocardial infarction', 'disease', 0.95, 'test', '', ?, ?, ?)
+  `).run('["heart attack"]', '["mi"]', new Date().toISOString());
+  db.prepare(`
+    INSERT INTO terminology_mappings
+      (source, normalized_term, code, display, source_url, release, updated_at)
+    VALUES ('SNOMED CT', 'myocardial infarction', '22298006', 'Myocardial infarction', 'https://example.test', 'test', ?)
+  `).run(new Date().toISOString());
+  const insertGeneralTerm = db.prepare(`
+    INSERT INTO medical_terms
+      (term, normalized_term, category, weight, source_name, source_url, synonyms, abbreviations, updated_at)
+    VALUES (?, ?, 'general', 0.8, 'test', '', '[]', '[]', ?)
+  `);
+  for (const term of ["clinical trial", "research institution", "telehealth", "medical device", "epidemiology"]) {
+    insertGeneralTerm.run(term, term, new Date().toISOString());
+  }
+  const index = must(await loadMedicalTermIndex(db));
+
+  assert.deepEqual(medicalTermMatches("heart attack", index), new Set(["myocardial infarction"]));
+  assert.deepEqual(medicalTermMatches("MI", index), new Set(["myocardial infarction"]));
+  const concept = index.termsByCategory.get("disease-disorders")?.get("myocardial infarction");
+  assert.ok(concept);
+  assert.equal(concept.terminologyCodes[0]?.code, "22298006");
+  assert.ok(index.termsByCategory.get("clinical-trials")?.has("clinical trial"));
+  assert.ok(index.termsByCategory.get("medical-organizations")?.has("research institution"));
+  assert.ok(index.termsByCategory.get("healthcare-technology")?.has("telehealth"));
+  assert.ok(index.termsByCategory.get("medical-devices")?.has("medical device"));
+  assert.ok(index.termsByCategory.get("epidemiology")?.has("epidemiology"));
 });
 
 test("medical article filter uses current database weights and ignores body-only mentions", async (t) => {

@@ -25,9 +25,34 @@ export interface ArticleResponse extends Omit<NewsItem, "guid" | "ts"> {
   feedName?: string;
 }
 
+export type MedicalNewsDecision = "accept" | "review" | "reject";
+export type MedicalNewsCategory =
+  | "clinical-research"
+  | "pharmaceutical-news"
+  | "public-health-news"
+  | "healthcare-technology"
+  | "genuine-medical-news"
+  | "celebrity-health-news"
+  | "entertainment-news"
+  | "general-news"
+  | "ambiguous-medical-news";
+
+export interface MedicalNewsClassification {
+  readonly score: number;
+  readonly decision: MedicalNewsDecision;
+  readonly category: MedicalNewsCategory;
+  readonly signals: {
+    readonly medicalIntent: number;
+    readonly researchEvidence: number;
+    readonly celebrityPersonalHealth: boolean;
+    readonly entertainment: boolean;
+  };
+}
+
 export interface RankedArticleResponse extends ArticleResponse {
   feedName: string;
   score: number;
+  classification: MedicalNewsClassification;
   scoreBreakdown: {
     relevancy: number;
     clinicalBm25: number;

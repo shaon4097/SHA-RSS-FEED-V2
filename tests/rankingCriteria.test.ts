@@ -61,6 +61,7 @@ test("medical annotations preserve field term frequencies and BM25 boosts title 
   const annotation = annotateArticle(titleArticle, medicalTerms);
 
   assert.equal(annotation.frequenciesByTerm.get("heart failure")?.title, 2);
+  assert.deepEqual(annotation.positionsByTerm.get("heart failure")?.title.map((position) => position.start), [0, 14]);
   assert.equal(index.postingsByTerm.get("heart failure")?.size, 2);
   assert.ok(calculateBm25Score(1, index, medicalTerms) > calculateBm25Score(2, index, medicalTerms));
 });

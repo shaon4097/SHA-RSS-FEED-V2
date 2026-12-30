@@ -76,6 +76,12 @@ export const settings = {
         "public-health": 0.70,
         diagnostic: 0.90,
         nutrition: 0.65,
+        "clinical-trial": 0.95,
+        "medical-research": 0.85,
+        "healthcare-technology": 0.85,
+        "medical-device": 0.90,
+        epidemiology: 0.90,
+        "medical-organization": 0.75,
         general: 1.00,
       },
     },
@@ -94,6 +100,10 @@ export const settings = {
       blog: 0.3,
       other: 0.2,
     },
+  },
+  classification: {
+    acceptThreshold: 75,
+    reviewThreshold: 50,
   },
   feeds: {
     defaultPriority: 100,

@@ -89,6 +89,11 @@ test("medical ranking applies the configured weights and profile interests", asy
 
   const ranked = (await getRankedArticles(db, ["precision medicine"], now));
   assert.equal(ranked.length, 4);
+  assert.ok(ranked.every((item) =>
+    item.classification.score >= 0
+    && item.classification.score <= 100
+    && item.classification.decision !== "reject",
+  ));
   assert.ok(ranked.every((item) => item.title !== "Celebrity and fashion update"));
   assert.deepEqual(new Set(ranked.map((item) => item.feedName)), new Set(["Medical source", "Drug source", "Discovery source"]));
   assert.ok(ranked.every((item) => item.feedName !== "General source"));

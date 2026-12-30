@@ -9,7 +9,7 @@
 import type { StateMachine } from "@fhr-den/symlab-fsm";
 import type {
   AddFeedResponse, ApiErrorResponse, ArticleResponse, DeleteFeedResponse,
-  FeedArticlesResponse, FeedFormat, FeedListItem, RankedArticleResponse,
+  FeedArticlesResponse, FeedFormat, FeedListItem, MedicalNewsClassification, RankedArticleResponse,
 } from "./src/api/types.js";
 import { sortByHot } from "./src/api/articleSort.js";
 import { capture, settle } from "./src/core/capture.js";
@@ -59,11 +59,27 @@ const isScoreBreakdown = (value: unknown): boolean =>
   ]
     .every((factor) => typeof value[factor] === "number");
 
+const isMedicalNewsClassification = (value: unknown): value is MedicalNewsClassification =>
+  isRecord(value)
+  && typeof value["score"] === "number" && value["score"] >= 0 && value["score"] <= 100
+  && ["accept", "review", "reject"].some((decision) => decision === value["decision"])
+  && [
+    "clinical-research", "pharmaceutical-news", "public-health-news", "healthcare-technology",
+    "genuine-medical-news", "celebrity-health-news", "entertainment-news", "general-news",
+    "ambiguous-medical-news",
+  ].some((category) => category === value["category"])
+  && isRecord(value["signals"])
+  && typeof value["signals"]["medicalIntent"] === "number"
+  && typeof value["signals"]["researchEvidence"] === "number"
+  && typeof value["signals"]["celebrityPersonalHealth"] === "boolean"
+  && typeof value["signals"]["entertainment"] === "boolean";
+
 const isRankedArticleList = (value: unknown): value is RankedArticleResponse[] =>
   Array.isArray(value) && value.every((article) =>
     isArticle(article) && isRecord(article)
     && typeof article["feedName"] === "string" && typeof article["score"] === "number"
-    && isScoreBreakdown(article["scoreBreakdown"]));
+    && isScoreBreakdown(article["scoreBreakdown"])
+    && isMedicalNewsClassification(article["classification"]));
 
 const isFeedArticlesResponse = (value: unknown): value is FeedArticlesResponse =>
   isRecord(value) && (value["format"] === null || isFeedFormat(value["format"]))
@@ -243,7 +259,9 @@ async function loadRankedArticles(app: App): Promise<void> {
   if (version !== app.selectionVersion) return;
   if (!r.ok) return showFailure(app, r.error);
   await showArticles(app, { format: null, updated_at: null, articles: sortForView(r.value.slice(), currentSort(app)) });
-  app.ui.status.textContent = `${r.value.length} ranked medical articles`;
+  const accepted = r.value.filter((article) => article.classification.decision === "accept").length;
+  const review = r.value.filter((article) => article.classification.decision === "review").length;
+  app.ui.status.textContent = `${r.value.length} ranked medical articles · ${accepted} accept · ${review} review`;
   renderFeedList(app);
 }
 

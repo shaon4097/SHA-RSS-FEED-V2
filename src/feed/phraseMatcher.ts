@@ -4,6 +4,11 @@ interface PhraseNode {
   outputs: Set<string>;
 }
 
+export interface PhraseOccurrence {
+  readonly start: number;
+  readonly end: number;
+}
+
 function node(): PhraseNode {
   return { children: new Map(), fail: null, outputs: new Set() };
 }
@@ -63,29 +68,39 @@ export class MedicalPhraseMatcher {
   }
 
   matches(text: string): Set<string> {
-    return new Set(this.countMatches(text).keys());
+    return new Set(this.matchPositions(text).keys());
   }
 
   /** Return occurrence counts for each normalized phrase, respecting the same word boundaries as matches(). */
   countMatches(text: string): Map<string, number> {
+    return new Map(
+      [...this.matchPositions(text)].map(([term, positions]) => [term, positions.length]),
+    );
+  }
+
+  /** Return UTF-16 offsets in the normalized text for every valid phrase occurrence. */
+  matchPositions(text: string): Map<string, PhraseOccurrence[]> {
     const normalized = normalizeMedicalText(text);
-    const found = new Map<string, number>();
+    const found = new Map<string, PhraseOccurrence[]>();
     let current = this.root;
 
-    let index = 0;
+    let offset = 0;
     for (const character of normalized) {
       while (current !== this.root && !current.children.has(character)) current = current.fail ?? this.root;
       current = current.children.get(character) ?? this.root;
 
       for (const term of current.outputs) {
-        const start = index - term.length + 1;
+        const end = offset + character.length;
+        const start = end - term.length;
         const before = normalized[start - 1] ?? " ";
-        const after = normalized[index + 1] ?? " ";
+        const after = normalized[end] ?? " ";
         if (!isWordCharacter(before) && !isWordCharacter(after)) {
-          found.set(term, (found.get(term) ?? 0) + 1);
+          const positions = found.get(term) ?? [];
+          positions.push({ start, end });
+          found.set(term, positions);
         }
       }
-      index++;
+      offset += character.length;
     }
     return found;
   }

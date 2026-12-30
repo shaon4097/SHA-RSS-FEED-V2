@@ -38,7 +38,7 @@ const layer = (files, forbidden) => ({
 });
 
 export default tseslint.config(
-  { ignores: ["**/node_modules/**", "**/dist/**", "dist-server/**", "parser-share/**", "tools/**", "eslint.config.js"] },
+  { ignores: ["**/node_modules/**", "**/.venv/**", "**/venv/**", "**/dist/**", "dist-server/**", "parser-share/**", "tools/**", "eslint.config.js"] },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   {
@@ -67,6 +67,19 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
       eqeqeq: "error",
       "prefer-const": "error",
+    },
+  },
+  {
+    files: ["app.ts", "server.ts", "src/**/*.ts", "scripts/**/*.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "Promise",
+          property: "reject",
+          message: "Production Promises must not reject; return a Result and capture external failures.",
+        },
+      ],
     },
   },
   layer(["src/core/**/*.ts"], ["config", "parser", "feed", "db", "api", "ui", "server"]),

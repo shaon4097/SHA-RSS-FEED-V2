@@ -1,7 +1,8 @@
-import { setTimeout as delay } from "node:timers/promises";
+import { realClock, type Scheduler } from "@fhr-den/symlab-fsm";
 import { appError, type AppError } from "../core/errors.js";
 import { isRecord } from "../core/guards.js";
 import { err, ok, type Result } from "../core/result.js";
+import { waitFor } from "../core/wait.js";
 import { settings } from "../config/settings.js";
 import { dbChange, dbRow, dbRows, prepareStatement, transaction, type Db } from "../db/sql.js";
 import { normalizeMedicalText } from "./phraseMatcher.js";
@@ -63,12 +64,14 @@ export async function syncIcd11Mappings(
   deps: IcdMappingSyncDeps,
   options: {
     readonly now?: number;
+    readonly scheduler?: Scheduler;
     readonly intervalMs?: number;
     readonly batchSize?: number;
     readonly release?: string;
   } = {},
 ): Promise<Result<IcdMappingSyncSummary, AppError>> {
   const now = options.now ?? Date.now();
+  const scheduler = options.scheduler ?? realClock;
   const intervalMs = options.intervalMs ?? settings.terminology.icdMappingSyncIntervalMs;
   const batchSize = Math.max(1, options.batchSize ?? settings.terminology.icdMappingsPerRound);
   const release = options.release ?? settings.terminology.icd11Release;
@@ -136,7 +139,10 @@ export async function syncIcd11Mappings(
   if (!token.ok) return token;
   const fetched: Array<{ readonly normalizedTerm: string; readonly mappings: readonly IcdMapping[] }> = [];
   for (const [index, term] of terms.value.entries()) {
-    if (index > 0) await delay(settings.terminology.icdRequestIntervalMs);
+    if (index > 0) {
+      const waited = await waitFor(scheduler, settings.terminology.icdRequestIntervalMs);
+      if (!waited.ok) return waited;
+    }
     const result = await deps.searchTerm(token.value, term.term);
     if (!result.ok) return result;
     const mappings = parseSearchResult(result.value, normalizeMedicalText(term.normalized_term));

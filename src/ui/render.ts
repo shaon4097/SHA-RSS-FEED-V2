@@ -1,10 +1,13 @@
 // Draws article cards and the article detail dialog.
 
 import type { Immutable } from "@fhr-den/symlab-fsm";
-import type { ArticleResponse } from "../api/types.js";
+import type { ArticleResponse, RankedArticleResponse } from "../api/types.js";
 
 /** An article as the page machine hands it over: frozen. */
-type Shown = Immutable<ArticleResponse>;
+type Shown = Immutable<ArticleResponse & Partial<Pick<
+  RankedArticleResponse,
+  "classification" | "score" | "scoreBreakdown" | "feedName"
+>>>;
 import { fmtDate, type Ui } from "./dom.js";
 
 let returnFocus: HTMLElement | null = null;
@@ -84,6 +87,14 @@ export function renderCards(
           .join(" · ");
       }
       card.appendChild(rank);
+      if (a.classification) {
+        const classification = document.createElement("small");
+        classification.className = "classification-label";
+        classification.dataset["decision"] = a.classification.decision;
+        classification.textContent = `${a.classification.category.replaceAll("-", " ")} · `
+          + `${a.classification.decision.toUpperCase()} · ${a.classification.score}/100`;
+        card.appendChild(classification);
+      }
     }
 
     const seenLabels = new Set<string>();

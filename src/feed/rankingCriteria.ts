@@ -1,7 +1,7 @@
 import { settings } from "../config/settings.js";
 import type { RankableArticle } from "../db/articleRepo.js";
-import { MedicalPhraseMatcher, normalizeMedicalText } from "./phraseMatcher.js";
-import { medicalTermCounts, type MedicalTermIndex } from "./medicalTermIndex.js";
+import { MedicalPhraseMatcher, normalizeMedicalText, type PhraseOccurrence } from "./phraseMatcher.js";
+import { medicalTermOccurrences, type MedicalTermIndex } from "./medicalTermIndex.js";
 import { calculateNonMedicalPenalty } from "./nonMedicalSignals.js";
 
 type MedicalField = "title" | "summary" | "body" | "metadata";
@@ -13,9 +13,22 @@ interface TermFrequencies {
   readonly metadata: number;
 }
 
+interface TermPositions {
+  readonly title: readonly (PhraseOccurrence & { readonly alias: string })[];
+  readonly summary: readonly (PhraseOccurrence & { readonly alias: string })[];
+  readonly body: readonly (PhraseOccurrence & { readonly alias: string })[];
+  readonly metadata: readonly (PhraseOccurrence & { readonly alias: string })[];
+}
+
+interface MedicalTermPosting {
+  readonly frequencies: TermFrequencies;
+  readonly positions: TermPositions;
+}
+
 export interface ArticleAnnotation {
   readonly terms: ReadonlySet<string>;
   readonly frequenciesByTerm: ReadonlyMap<string, TermFrequencies>;
+  readonly positionsByTerm: ReadonlyMap<string, TermPositions>;
   readonly fieldLengths: Readonly<Record<MedicalField, number>>;
   readonly contextScore: number;
   readonly evidenceScore: number;
@@ -24,7 +37,7 @@ export interface ArticleAnnotation {
 
 export interface MedicalArticleIndex {
   readonly annotationsByArticleId: ReadonlyMap<number, ArticleAnnotation>;
-  readonly postingsByTerm: ReadonlyMap<string, ReadonlyMap<number, TermFrequencies>>;
+  readonly postingsByTerm: ReadonlyMap<string, ReadonlyMap<number, MedicalTermPosting>>;
   readonly averageFieldLengths: Readonly<Record<MedicalField, number>>;
   readonly documentCount: number;
 }
@@ -69,6 +82,7 @@ export function annotateArticle(article: RankableArticle, medicalTerms: MedicalT
     metadata,
   };
   const frequenciesByField = new Map<MedicalField, Map<string, number>>();
+  const positionsByField = new Map<MedicalField, Map<string, Array<PhraseOccurrence & { readonly alias: string }>>>();
   const terms = new Set(
     [...article.tags, ...article.metaTags, ...article.keywords]
       .map(normalizeMedicalText)
@@ -82,12 +96,21 @@ export function annotateArticle(article: RankableArticle, medicalTerms: MedicalT
   };
 
   for (const field of FIELDS) {
-    const frequencies = medicalTermCounts(fieldText[field], medicalTerms);
+    const frequencies = new Map<string, number>();
+    const positions = new Map<string, Array<PhraseOccurrence & { readonly alias: string }>>();
+    for (const occurrence of medicalTermOccurrences(fieldText[field], medicalTerms)) {
+      frequencies.set(occurrence.canonicalTerm, (frequencies.get(occurrence.canonicalTerm) ?? 0) + 1);
+      const termPositions = positions.get(occurrence.canonicalTerm) ?? [];
+      termPositions.push({ start: occurrence.start, end: occurrence.end, alias: occurrence.alias });
+      positions.set(occurrence.canonicalTerm, termPositions);
+    }
     frequenciesByField.set(field, frequencies);
+    positionsByField.set(field, positions);
     for (const term of frequencies.keys()) terms.add(term);
   }
 
   const frequenciesByTerm = new Map<string, TermFrequencies>();
+  const positionsByTerm = new Map<string, TermPositions>();
   const uniqueTerms = new Set(FIELDS.flatMap((field) => [...(frequenciesByField.get(field)?.keys() ?? [])]));
   for (const term of uniqueTerms) {
     frequenciesByTerm.set(term, {
@@ -96,12 +119,19 @@ export function annotateArticle(article: RankableArticle, medicalTerms: MedicalT
       body: frequenciesByField.get("body")?.get(term) ?? 0,
       metadata: frequenciesByField.get("metadata")?.get(term) ?? 0,
     });
+    positionsByTerm.set(term, {
+      title: positionsByField.get("title")?.get(term) ?? [],
+      summary: positionsByField.get("summary")?.get(term) ?? [],
+      body: positionsByField.get("body")?.get(term) ?? [],
+      metadata: positionsByField.get("metadata")?.get(term) ?? [],
+    });
   }
 
   const text = allArticleText(article);
   return {
     terms,
     frequenciesByTerm,
+    positionsByTerm,
     fieldLengths,
     contextScore: scoreSignalGroups(text, CONTEXT_MATCHERS),
     evidenceScore: scoreSignalGroups(text, EVIDENCE_MATCHERS),
@@ -115,7 +145,7 @@ export function buildMedicalArticleIndex(
   medicalTerms: MedicalTermIndex,
 ): MedicalArticleIndex {
   const annotationsByArticleId = new Map<number, ArticleAnnotation>();
-  const postingsByTerm = new Map<string, Map<number, TermFrequencies>>();
+  const postingsByTerm = new Map<string, Map<number, MedicalTermPosting>>();
   const fieldLengthTotals: Record<MedicalField, number> = { title: 0, summary: 0, body: 0, metadata: 0 };
 
   for (const article of articles) {
@@ -128,7 +158,15 @@ export function buildMedicalArticleIndex(
         postings = new Map();
         postingsByTerm.set(term, postings);
       }
-      postings.set(article.id, frequencies);
+      postings.set(article.id, {
+        frequencies,
+        positions: annotation.positionsByTerm.get(term) ?? {
+          title: [],
+          summary: [],
+          body: [],
+          metadata: [],
+        },
+      });
     }
   }
 

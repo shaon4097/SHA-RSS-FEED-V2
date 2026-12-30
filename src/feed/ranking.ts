@@ -6,6 +6,7 @@ import { listRankableArticles } from "../db/articleRepo.js";
 import type { Db } from "../db/sql.js";
 import { normalizeMedicalText } from "./phraseMatcher.js";
 import { loadMedicalTermIndex } from "./medicalTermIndex.js";
+import { classifyMedicalNews } from "./medicalNewsClassifier.js";
 import {
   buildMedicalArticleIndex,
   calculateBm25Score,
@@ -39,6 +40,8 @@ export async function rankMedicalArticles(
   if (!rankable.ok) return rankable;
   const sourceArticles = rankable.value;
   const medicalArticleIndex = buildMedicalArticleIndex(sourceArticles, medicalTerms);
+  const thresholdResult = await getRelevanceThreshold(db);
+  if (!thresholdResult.ok) return thresholdResult;
   const featuresById = new Map(sourceArticles.map((article) => {
     const annotation = medicalArticleIndex.annotationsByArticleId.get(article.id);
     if (!annotation) return [article.id, {
@@ -48,11 +51,27 @@ export async function rankMedicalArticles(
       context: 0,
       evidence: 0,
       nonMedicalPenalty: 0,
+      classification: classifyMedicalNews(article, {
+        bm25: 0,
+        context: 0,
+        evidence: 0,
+        candidateStrength: 0,
+        terms: new Set<string>(),
+      }, medicalTerms),
     }] as const;
     const bm25 = calculateBm25Score(article.id, medicalArticleIndex, medicalTerms);
     const relevancy = bm25 === 0
       ? 0
       : calculateRelevanceScore(bm25, annotation.contextScore, annotation.evidenceScore, annotation.nonMedicalPenalty);
+    const classification = classifyMedicalNews(article, {
+      bm25,
+      context: annotation.contextScore,
+      evidence: annotation.evidenceScore,
+      candidateStrength: thresholdResult.value === 0
+        ? Number(relevancy > 0)
+        : Math.min(1, relevancy / thresholdResult.value),
+      terms: annotation.terms,
+    }, medicalTerms);
     return [article.id, {
       terms: annotation.terms,
       relevancy,
@@ -60,16 +79,16 @@ export async function rankMedicalArticles(
       context: annotation.contextScore,
       evidence: annotation.evidenceScore,
       nonMedicalPenalty: annotation.nonMedicalPenalty,
+      classification,
     }] as const;
   }));
   const relevanceById = new Map(
     [...featuresById].map(([articleId, features]) => [articleId, features.relevancy]),
   );
 
-  const thresholdResult = await getRelevanceThreshold(db);
-  if (!thresholdResult.ok) return thresholdResult;
   const articles = sourceArticles.filter(
-    (article) => (relevanceById.get(article.id) ?? 0) >= thresholdResult.value,
+    (article) => (relevanceById.get(article.id) ?? 0) >= thresholdResult.value
+      && featuresById.get(article.id)?.classification.decision !== "reject",
   );
   if (articles.length === 0) return ok([]);
 
@@ -119,7 +138,15 @@ export async function rankMedicalArticles(
     const normalized = maxScore === minScore ? 1 : (weightedAverage - minScore) / (maxScore - minScore);
     const score = normalizedScoreMin + normalized * (normalizedScoreMax - normalizedScoreMin);
     const { publishedAt: _publishedAt, sourceType: _sourceType, ...response } = article;
-    return { ...response, score, scoreBreakdown };
+    const classification = featuresById.get(article.id)?.classification
+      ?? classifyMedicalNews(article, {
+        bm25: 0,
+        context: 0,
+        evidence: 0,
+        candidateStrength: 0,
+        terms: new Set<string>(),
+      }, medicalTerms);
+    return { ...response, score, scoreBreakdown, classification };
   }).sort((left, right) => right.score - left.score || (Date.parse(right.date) || 0) - (Date.parse(left.date) || 0));
 
   return ok(rankedArticles);

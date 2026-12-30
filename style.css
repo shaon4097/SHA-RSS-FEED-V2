@@ -472,6 +472,14 @@ main {
   font-weight: 600;
 }
 
+.card small.classification-label {
+  display: block;
+  margin: -8px 16px 14px;
+  color: var(--deep);
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
 .card small.article-source {
   display: block;
   margin-top: 4px;

@@ -1,8 +1,9 @@
-import { setTimeout as delay } from "node:timers/promises";
+import { realClock, type Scheduler } from "@fhr-den/symlab-fsm";
 import { capture } from "../core/capture.js";
 import { appError, type AppError } from "../core/errors.js";
 import { isRecord } from "../core/guards.js";
 import { err, ok, type Result } from "../core/result.js";
+import { waitFor } from "../core/wait.js";
 import { settings } from "../config/settings.js";
 import { dbChange, dbRow, prepareStatement, transaction, type Db } from "../db/sql.js";
 import { normalizeMedicalText } from "./phraseMatcher.js";
@@ -81,6 +82,7 @@ export async function syncMeshTerms(
   deps: MeshSyncDeps,
   options: {
     readonly now?: number;
+    readonly scheduler?: Scheduler;
     readonly intervalMs?: number;
     readonly retryAfterMs?: number;
     readonly pageSize?: number;
@@ -89,6 +91,7 @@ export async function syncMeshTerms(
   } = {},
 ): Promise<Result<MeshSyncSummary, AppError>> {
   const now = options.now ?? Date.now();
+  const scheduler = options.scheduler ?? realClock;
   const intervalMs = options.intervalMs ?? settings.terminology.meshSyncIntervalMs;
   const retryAfterMs = options.retryAfterMs ?? settings.terminology.meshRetryAfterMs;
   const pageSize = Math.min(1000, Math.max(1, options.pageSize ?? settings.terminology.meshPageSize));
@@ -117,7 +120,10 @@ export async function syncMeshTerms(
   let offset = 0;
   let complete = false;
   for (let page = 0; page < maxPages; page++) {
-    if (page > 0) await delay(settings.terminology.meshRequestIntervalMs);
+    if (page > 0) {
+      const waited = await waitFor(scheduler, settings.terminology.meshRequestIntervalMs);
+      if (!waited.ok) return waited;
+    }
     const response = await deps.fetchPage(offset, pageSize);
     if (!response.ok) return response;
     const parsed = await parsePage(response.value);

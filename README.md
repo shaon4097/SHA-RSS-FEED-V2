@@ -67,6 +67,10 @@ Medical filtering and article ranking read the same live `medical_terms` vocabul
 
 `src/feed/rankingCriteria.ts` defines the scores for relevance, novelty, recency, title-mention PageRank, source quality and user interests. Relevancy blends normalized BM25 (`0.70`), clinical-context cues (`0.20`) and evidence-language cues (`0.10`), then applies a context-sensitive off-topic metadata penalty (up to `0.70`, reduced when clinical-context cues are present). Context and evidence cues are text signals only; they do not prove clinical validity or independently verify a publisher. This penalty replaces the previous hard rejection; its default is an initial heuristic evaluated against the current labeled filter corpus and should be recalibrated as that corpus grows. Source-quality defaults are core journal/journal `1.0`, institution `0.85`, news `0.6`, blog `0.3` and other `0.2`; these are initial heuristics, not external quality ratings. Region selection and cross-feed duplicate removal happen before scoring rather than acting as score multipliers.
 
+The ranked-articles response also carries a separate medical-news classification and does not replace the six-factor ranking. `src/feed/medicalTermIndex.ts` groups canonical concepts and aliases into disease/disorder, treatment, drug, trial, research, diagnostics, public-health, technology, device, epidemiology and organization maps. The Aho-Corasick matcher returns normalized offsets; the request-local inverted index records each concept's frequency and positions in title, summary, body and combined metadata. It is not yet a persistent, whole-corpus positional index. `src/feed/medicalNewsClassifier.ts` is an explainable rule-based baseline that returns a 0–100 score, a category, and Accept/Review/Reject. The configured cutoffs are 75 and 50; uncertain candidates that pass the existing medical-relevance threshold are generally kept for Review, while celebrity personal-health stories can be rejected when research evidence is weak. The UI shows the decision and score on ranked cards. These scores are heuristic, not validated probabilities or a trained ML model. Category inference for legacy vocabulary is also heuristic; the category maps do not imply that every term was manually curated.
+
+The roadmap's external NLP/semantic phases are not enabled: there is no spaCy service, medical embedding model, or trained multi-class model in this TypeScript app. The available local Python is 3.15.3, outside SciSpaCy's currently declared Python 3.9–3.12 range. The current feedback corpus is not a sufficiently large, independently labeled dataset for model training. UMLS is not imported; it requires licensed access and authorized credentials. Existing SNOMED CT and ICD-11 exact terminology mappings remain separate from classification and do not provide semantic NLP.
+
 An optional local medical dataset can still be imported into the same SQLite vocabulary and reference feed:
 
 ```sh
@@ -82,7 +86,7 @@ This runs locally on the laptop, not as a public website. It will not refresh fe
 | Rule | Enforced by |
 | --- | --- |
 | Every function that can fail returns `Result<T, AppError>`; one error type for the whole app (`src/core/errors.ts`) | TypeScript |
-| No `try`, `catch`, `throw`, `.catch()` or rejecting promises anywhere | ESLint (`npm run lint`) |
+| Production code forbids `try`, `catch`, `throw`, `.catch()` and `Promise.reject()`; failure examples in tests may deliberately reject | ESLint (`npm run lint`) |
 | Throwing built-ins (JSON.parse, node:sqlite, fs, fetch) are called only through `capture()` (`src/core/capture.ts`) | ESLint + review |
 | No `any`, no `as` casts, no `!`; outside data is checked by guards (`src/core/guards.ts`) | ESLint + TypeScript strict flags |
 | Every `switch` over a union handles every case (`assertNever`) | TypeScript + ESLint |
@@ -90,6 +94,7 @@ This runs locally on the laptop, not as a public website. It will not refresh fe
 | Twelve guarantees, one test file each (`tests/guarantees/`) | `npm test` |
 
 Run everything CI runs: `npm run check`.
+GitHub Actions runs this check on Windows, Linux, and macOS with the minimum supported Node.js release (22.13.0) and Node.js 24. A green check confirms this repository's automated guarantees on those tested combinations; it cannot promise behavior on every possible operating system, Node version, hardware failure, or external service.
 
 ## Troubleshooting
 
