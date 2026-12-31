@@ -149,9 +149,9 @@ function renderFeedList(app: App): void {
   const { ui } = app;
   ui.feedList.innerHTML = "";
   const byArticles = ui.feedSortBy.value === "articles";
-  const region = app.selectedRegion?.toLocaleLowerCase() ?? null;
+  const region = app.selectedRegion?.toLowerCase() ?? null;
   const visible = app.feeds
-    .filter((feed) => !region || feed.metadata["country"]?.toLocaleLowerCase() === region)
+    .filter((feed) => !region || feed.metadata["country"]?.toLowerCase() === region)
     .slice()
     .sort((a, b) => (byArticles ? b.count - a.count || a.name.localeCompare(b.name) : a.name.localeCompare(b.name)));
 
@@ -245,7 +245,7 @@ async function loadRankedArticles(app: App): Promise<void> {
   if (interests.length > 30 || interests.some((interest) => interest.length > 60)) {
     return showFailure(app, appError("BAD_REQUEST", "Use at most 30 interests, each no longer than 60 characters."));
   }
-  const uniqueInterests = [...new Map(interests.map((interest) => [interest.toLocaleLowerCase(), interest])).values()];
+  const uniqueInterests = [...new Map(interests.map((interest) => [interest.toLowerCase(), interest])).values()];
   Object.assign(app, { selectedTag: null, rankedMode: true, mixedMode: false });
   app.ui.activeTag.textContent = "";
   app.ui.clearTag.hidden = true;

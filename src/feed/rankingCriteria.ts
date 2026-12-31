@@ -4,23 +4,23 @@ import { MedicalPhraseMatcher, normalizeMedicalText, type PhraseOccurrence } fro
 import { medicalTermOccurrences, type MedicalTermIndex } from "./medicalTermIndex.js";
 import { calculateNonMedicalPenalty } from "./nonMedicalSignals.js";
 
-type MedicalField = "title" | "summary" | "body" | "metadata";
+export type MedicalField = "title" | "summary" | "body" | "metadata";
 
-interface TermFrequencies {
+export interface TermFrequencies {
   readonly title: number;
   readonly summary: number;
   readonly body: number;
   readonly metadata: number;
 }
 
-interface TermPositions {
+export interface TermPositions {
   readonly title: readonly (PhraseOccurrence & { readonly alias: string })[];
   readonly summary: readonly (PhraseOccurrence & { readonly alias: string })[];
   readonly body: readonly (PhraseOccurrence & { readonly alias: string })[];
   readonly metadata: readonly (PhraseOccurrence & { readonly alias: string })[];
 }
 
-interface MedicalTermPosting {
+export interface MedicalTermPosting {
   readonly frequencies: TermFrequencies;
   readonly positions: TermPositions;
 }
@@ -38,11 +38,13 @@ export interface ArticleAnnotation {
 export interface MedicalArticleIndex {
   readonly annotationsByArticleId: ReadonlyMap<number, ArticleAnnotation>;
   readonly postingsByTerm: ReadonlyMap<string, ReadonlyMap<number, MedicalTermPosting>>;
+  /** Whole-corpus document frequency for each term. Use this for BM25, not the candidate postings size. */
+  readonly documentFrequencyByTerm: ReadonlyMap<string, number>;
   readonly averageFieldLengths: Readonly<Record<MedicalField, number>>;
   readonly documentCount: number;
 }
 
-const FIELDS: readonly MedicalField[] = ["title", "summary", "body", "metadata"];
+export const MEDICAL_FIELDS: readonly MedicalField[] = ["title", "summary", "body", "metadata"];
 const CONTEXT_MATCHERS = settings.ranking.contextSignalGroups.map(
   ([, terms]) => new MedicalPhraseMatcher(terms),
 );
@@ -72,6 +74,22 @@ function scoreSignalGroups(text: string, matchers: readonly MedicalPhraseMatcher
   return matchedGroups / matchers.length;
 }
 
+export interface ArticleSignals {
+  readonly contextScore: number;
+  readonly evidenceScore: number;
+  readonly nonMedicalPenalty: number;
+}
+
+/** Score the non-vocabulary text signals of an article; they do not depend on the stored term index. */
+export function scoreArticleSignals(article: RankableArticle): ArticleSignals {
+  const text = allArticleText(article);
+  return {
+    contextScore: scoreSignalGroups(text, CONTEXT_MATCHERS),
+    evidenceScore: scoreSignalGroups(text, EVIDENCE_MATCHERS),
+    nonMedicalPenalty: calculateNonMedicalPenalty(article),
+  };
+}
+
 /** Annotate medical concepts by field while retaining non-medical metadata terms for personalization. */
 export function annotateArticle(article: RankableArticle, medicalTerms: MedicalTermIndex): ArticleAnnotation {
   const metadata = [...article.tags, ...article.metaTags, ...article.keywords].join(" ");
@@ -95,7 +113,7 @@ export function annotateArticle(article: RankableArticle, medicalTerms: MedicalT
     metadata: normalizedLength(metadata),
   };
 
-  for (const field of FIELDS) {
+  for (const field of MEDICAL_FIELDS) {
     const frequencies = new Map<string, number>();
     const positions = new Map<string, Array<PhraseOccurrence & { readonly alias: string }>>();
     for (const occurrence of medicalTermOccurrences(fieldText[field], medicalTerms)) {
@@ -111,7 +129,7 @@ export function annotateArticle(article: RankableArticle, medicalTerms: MedicalT
 
   const frequenciesByTerm = new Map<string, TermFrequencies>();
   const positionsByTerm = new Map<string, TermPositions>();
-  const uniqueTerms = new Set(FIELDS.flatMap((field) => [...(frequenciesByField.get(field)?.keys() ?? [])]));
+  const uniqueTerms = new Set(MEDICAL_FIELDS.flatMap((field) => [...(frequenciesByField.get(field)?.keys() ?? [])]));
   for (const term of uniqueTerms) {
     frequenciesByTerm.set(term, {
       title: frequenciesByField.get("title")?.get(term) ?? 0,
@@ -127,31 +145,29 @@ export function annotateArticle(article: RankableArticle, medicalTerms: MedicalT
     });
   }
 
-  const text = allArticleText(article);
   return {
     terms,
     frequenciesByTerm,
     positionsByTerm,
     fieldLengths,
-    contextScore: scoreSignalGroups(text, CONTEXT_MATCHERS),
-    evidenceScore: scoreSignalGroups(text, EVIDENCE_MATCHERS),
-    nonMedicalPenalty: calculateNonMedicalPenalty(article),
+    ...scoreArticleSignals(article),
   };
 }
 
-/** Build the per-request inverted index used for candidate retrieval statistics and BM25 scoring. */
+/** Build an in-memory index over the given articles (used by tests and small candidate sets). */
 export function buildMedicalArticleIndex(
   articles: readonly RankableArticle[],
   medicalTerms: MedicalTermIndex,
 ): MedicalArticleIndex {
   const annotationsByArticleId = new Map<number, ArticleAnnotation>();
   const postingsByTerm = new Map<string, Map<number, MedicalTermPosting>>();
+  const documentFrequencyByTerm = new Map<string, number>();
   const fieldLengthTotals: Record<MedicalField, number> = { title: 0, summary: 0, body: 0, metadata: 0 };
 
   for (const article of articles) {
     const annotation = annotateArticle(article, medicalTerms);
     annotationsByArticleId.set(article.id, annotation);
-    for (const field of FIELDS) fieldLengthTotals[field] += annotation.fieldLengths[field];
+    for (const field of MEDICAL_FIELDS) fieldLengthTotals[field] += annotation.fieldLengths[field];
     for (const [term, frequencies] of annotation.frequenciesByTerm) {
       let postings = postingsByTerm.get(term);
       if (!postings) {
@@ -167,6 +183,7 @@ export function buildMedicalArticleIndex(
           metadata: [],
         },
       });
+      documentFrequencyByTerm.set(term, (documentFrequencyByTerm.get(term) ?? 0) + 1);
     }
   }
 
@@ -178,7 +195,7 @@ export function buildMedicalArticleIndex(
     metadata: documentCount === 0 ? 0 : fieldLengthTotals.metadata / documentCount,
   };
 
-  return { annotationsByArticleId, postingsByTerm, averageFieldLengths, documentCount };
+  return { annotationsByArticleId, postingsByTerm, documentFrequencyByTerm, averageFieldLengths, documentCount };
 }
 
 function bm25TermFrequency(
@@ -212,15 +229,14 @@ export function calculateBm25Score(
   let maxTermWeight = 0;
 
   for (const [term, frequencies] of annotation.frequenciesByTerm) {
-    const postings = index.postingsByTerm.get(term);
+    const documentFrequency = index.documentFrequencyByTerm.get(term) ?? 0;
     const termWeight = medicalTerms.weightByTerm.get(term) ?? 0;
-    if (!postings || termWeight === 0) continue;
+    if (documentFrequency === 0 || termWeight === 0) continue;
     maxTermWeight = Math.max(maxTermWeight, termWeight);
-    const documentFrequency = postings.size;
     // Keep common medical concepts useful without removing the inverse-frequency preference for rare terms.
     const inverseDocumentFrequency = 1
       + Math.log((index.documentCount + 0.5) / (documentFrequency + 0.5));
-    for (const field of FIELDS) {
+    for (const field of MEDICAL_FIELDS) {
       rawScore += termWeight * inverseDocumentFrequency * fieldBoosts[field]
         * bm25TermFrequency(
           frequencies[field],

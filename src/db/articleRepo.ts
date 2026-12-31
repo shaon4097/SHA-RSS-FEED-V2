@@ -33,6 +33,11 @@ export function saveRefresh(db: Db, feedId: string, data: RefreshData): Promise<
     }
     prepareStatement(db, "UPDATE feeds SET format = ?, updated_at = ?, name = ?, url = ? WHERE id = ?")
       .run(data.format, new Date().toISOString(), data.name, data.url, feedId);
+    // Saved articles may have new text, so drop their stored term index; ranking rebuilds it on demand.
+    prepareStatement(db, "DELETE FROM article_term_postings WHERE article_id IN (SELECT id FROM articles WHERE feed_id = ?)")
+      .run(feedId);
+    prepareStatement(db, "DELETE FROM article_term_stats WHERE article_id IN (SELECT id FROM articles WHERE feed_id = ?)")
+      .run(feedId);
   });
 }
 

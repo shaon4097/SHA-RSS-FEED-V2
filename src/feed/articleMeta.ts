@@ -10,7 +10,7 @@ function attributes(tag: string): Map<string, string> {
   const expression = /([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
   for (const match of tag.matchAll(expression)) {
     const name = match[1];
-    if (name) result.set(name.toLocaleLowerCase(), decode(match[2] ?? match[3] ?? match[4] ?? ""));
+    if (name) result.set(name.toLowerCase(), decode(match[2] ?? match[3] ?? match[4] ?? ""));
   }
   return result;
 }
@@ -38,7 +38,7 @@ export function extractArticlePageMetadata(html: string, pageUrl: string): Artic
 
   for (const match of head.matchAll(/<meta\b[^>]*>/gi)) {
     const attrs = attributes(match[0]);
-    const key = (attrs.get("name") ?? attrs.get("property") ?? "").toLocaleLowerCase();
+    const key = (attrs.get("name") ?? attrs.get("property") ?? "").toLowerCase();
     const content = attrs.get("content")?.trim() ?? "";
     if (!image && content && ["og:image", "og:image:secure_url", "twitter:image", "twitter:image:src"].includes(key)) {
       // An invalid publisher image URL is simply skipped (httpUrl answers null).
@@ -48,7 +48,7 @@ export function extractArticlePageMetadata(html: string, pageUrl: string): Artic
       const values = key === "article:tag" ? [content] : content.split(/[,;|]/);
       for (const value of values) {
         const tag = value.trim().slice(0, settings.articleMeta.maxTagLength);
-        const normalized = tag.toLocaleLowerCase();
+        const normalized = tag.toLowerCase();
         if (tag && !tags.has(normalized)) tags.set(normalized, tag);
         if (tags.size >= settings.articleMeta.maxTagsPerArticle) break;
       }

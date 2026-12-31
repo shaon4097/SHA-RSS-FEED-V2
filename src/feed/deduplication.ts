@@ -16,7 +16,7 @@ export function canonicalArticleUrl(value: string): string {
   if (!parsed || !/^https?:$/.test(parsed.protocol)) return "";
   parsed.hash = "";
   stripTrackingParameters(parsed);
-  parsed.hostname = parsed.hostname.toLocaleLowerCase();
+  parsed.hostname = parsed.hostname.toLowerCase();
   parsed.pathname = parsed.pathname.replace(/\/+$/, "") || "/";
   if (parsed.pathname.endsWith("/amp") || parsed.pathname.endsWith("/amp/")) {
     parsed.pathname = parsed.pathname.replace(/\/amp\/?$/, "");
@@ -27,7 +27,7 @@ export function canonicalArticleUrl(value: string): string {
 export function normalizedArticleTitle(value: string): string {
   return value
     .normalize("NFKC")
-    .toLocaleLowerCase()
+    .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
     .replace(/\s+/g, " ");

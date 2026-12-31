@@ -90,6 +90,37 @@ const SCHEMA = `
     updated_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS medical_filter_samples_split_idx ON medical_filter_samples(split, expected_medical);
+  CREATE TABLE IF NOT EXISTS article_term_stats (
+    article_id INTEGER PRIMARY KEY,
+    title_length INTEGER NOT NULL,
+    summary_length INTEGER NOT NULL,
+    body_length INTEGER NOT NULL,
+    metadata_length INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS article_term_postings (
+    article_id INTEGER NOT NULL,
+    term TEXT NOT NULL,
+    title_count INTEGER NOT NULL,
+    summary_count INTEGER NOT NULL,
+    body_count INTEGER NOT NULL,
+    metadata_count INTEGER NOT NULL,
+    title_positions TEXT NOT NULL DEFAULT '[]',
+    summary_positions TEXT NOT NULL DEFAULT '[]',
+    body_positions TEXT NOT NULL DEFAULT '[]',
+    metadata_positions TEXT NOT NULL DEFAULT '[]',
+    PRIMARY KEY (article_id, term)
+  );
+  CREATE INDEX IF NOT EXISTS article_term_postings_term_idx ON article_term_postings(term);
+  CREATE TABLE IF NOT EXISTS article_term_index_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    vocabulary_fingerprint TEXT NOT NULL,
+    document_count INTEGER NOT NULL,
+    avg_title REAL NOT NULL,
+    avg_summary REAL NOT NULL,
+    avg_body REAL NOT NULL,
+    avg_metadata REAL NOT NULL,
+    updated_at TEXT NOT NULL
+  );
 `;
 
 /** Columns older databases may miss: [table, column, definition]. */

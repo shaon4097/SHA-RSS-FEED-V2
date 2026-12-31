@@ -36,7 +36,7 @@ function tags(item: XmlNode[]): string[] {
     .filter(Boolean);
   const unique = new Map<string, string>();
   for (const tag of found) {
-    const key = tag.toLocaleLowerCase();
+    const key = tag.toLowerCase();
     if (!unique.has(key)) unique.set(key, tag);
   }
   return [...unique.values()];
@@ -56,9 +56,9 @@ function keywords(item: XmlNode[]): string[] {
     .flatMap((field) => field.text.split(/[,;|]/))
     .map((word) => word.trim())
     .filter(Boolean);
-  if (supplied.length) return [...new Set(supplied.map((word) => word.toLocaleLowerCase()))].slice(0, 8);
+  if (supplied.length) return [...new Set(supplied.map((word) => word.toLowerCase()))].slice(0, 8);
 
-  const corpus = strip(`${text(item, "title")} ${text(item, "description") || text(item, "summary")}`).toLocaleLowerCase();
+  const corpus = strip(`${text(item, "title")} ${text(item, "description") || text(item, "summary")}`).toLowerCase();
   const counts = new Map<string, number>();
   for (const word of corpus.match(/[a-z][a-z0-9-]{2,}/g) ?? []) {
     if (!STOPWORDS.has(word)) counts.set(word, (counts.get(word) ?? 0) + 1);

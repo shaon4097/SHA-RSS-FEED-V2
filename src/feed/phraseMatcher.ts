@@ -16,7 +16,7 @@ function node(): PhraseNode {
 export function normalizeMedicalText(value: string): string {
   return value
     .normalize("NFKC")
-    .toLocaleLowerCase()
+    .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
     .replace(/\s+/g, " ");

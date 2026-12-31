@@ -3,12 +3,12 @@ import { type AppError } from "../core/errors.js";
 import { ok, type Result } from "../core/result.js";
 import { settings } from "../config/settings.js";
 import { listRankableArticles } from "../db/articleRepo.js";
+import { loadCorpusMedicalIndex } from "../db/articleTermIndexRepo.js";
 import type { Db } from "../db/sql.js";
 import { normalizeMedicalText } from "./phraseMatcher.js";
 import { loadMedicalTermIndex } from "./medicalTermIndex.js";
 import { classifyMedicalNews } from "./medicalNewsClassifier.js";
 import {
-  buildMedicalArticleIndex,
   calculateBm25Score,
   calculateNoveltyScore,
   calculatePageRankHits,
@@ -39,11 +39,12 @@ export async function rankMedicalArticles(
   const rankable = await listRankableArticles(db, region);
   if (!rankable.ok) return rankable;
   const sourceArticles = rankable.value;
-  const medicalArticleIndex = buildMedicalArticleIndex(sourceArticles, medicalTerms);
+  const medicalArticleIndex = await loadCorpusMedicalIndex(db, sourceArticles, medicalTerms);
+  if (!medicalArticleIndex.ok) return medicalArticleIndex;
   const thresholdResult = await getRelevanceThreshold(db);
   if (!thresholdResult.ok) return thresholdResult;
   const featuresById = new Map(sourceArticles.map((article) => {
-    const annotation = medicalArticleIndex.annotationsByArticleId.get(article.id);
+    const annotation = medicalArticleIndex.value.annotationsByArticleId.get(article.id);
     if (!annotation) return [article.id, {
       terms: new Set<string>(),
       relevancy: 0,
@@ -59,7 +60,7 @@ export async function rankMedicalArticles(
         terms: new Set<string>(),
       }, medicalTerms),
     }] as const;
-    const bm25 = calculateBm25Score(article.id, medicalArticleIndex, medicalTerms);
+    const bm25 = calculateBm25Score(article.id, medicalArticleIndex.value, medicalTerms);
     const relevancy = bm25 === 0
       ? 0
       : calculateRelevanceScore(bm25, annotation.contextScore, annotation.evidenceScore, annotation.nonMedicalPenalty);

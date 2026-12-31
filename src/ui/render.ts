@@ -102,7 +102,7 @@ export function renderCards(
       ...a.tags.map((label) => ({ label, kind: "rss" })),
       ...a.metaTags.map((label) => ({ label, kind: "meta" })),
     ].filter(({ label }) => {
-      const key = label.toLocaleLowerCase();
+      const key = label.toLowerCase();
       if (seenLabels.has(key)) return false;
       seenLabels.add(key);
       return true;

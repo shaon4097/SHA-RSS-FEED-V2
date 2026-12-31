@@ -116,7 +116,7 @@ function writeReply(res: ServerResponse, reply: Reply): void {
 
 /** Collects the body (with a size limit) and parses it as JSON. Never rejects. */
 async function readJson(req: IncomingMessage): Promise<Result<unknown, AppError>> {
-  const contentType = req.headers["content-type"]?.split(";")[0]?.trim().toLocaleLowerCase() ?? "";
+  const contentType = req.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() ?? "";
   if (contentType !== "application/json" && !/^application\/[\w.+-]+\+json$/.test(contentType)) {
     req.resume();
     return err(appError("BAD_REQUEST", "Content-Type must be application/json.", { status: 415 }));
