@@ -15,66 +15,97 @@
 
 <body data-state="IDLE">
   <header class="top">
-    <h1>RSS Feed Reader</h1>
-    <p class="sub">Read medical and health feeds. Articles include source-provided images and tags when available.</p>
-    <div class="search">
-      <input id="feedUrl" type="url" placeholder="RSS/Atom URL or website URL" aria-label="Feed or website URL">
-      <button id="addBtn">Add feed</button>
+    <div class="top-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">R</span>
+        <div>
+          <span class="brand-kicker">Medical news desk</span>
+          <h1>RSS Feed Reader</h1>
+        </div>
+      </div>
+      <p class="sub">Stay informed with trusted medical, research and health news.</p>
+      <div class="search">
+        <span class="search-icon" aria-hidden="true"></span>
+        <input id="feedUrl" type="url" placeholder="Paste an RSS or website address" aria-label="Feed or website URL">
+        <button id="addBtn" type="button"><span aria-hidden="true">+</span> Add feed</button>
+      </div>
+      <ol class="rail" aria-label="Page state">
+        <li data-s="IDLE"><i></i><span>Idle</span></li>
+        <li data-s="LOADING"><i></i><span>Loading</span></li>
+        <li data-s="SHOWING"><i></i><span>Ready</span></li>
+        <li data-s="ERROR"><i></i><span>Error</span></li>
+      </ol>
     </div>
-    <ol class="rail" aria-label="Page state">
-      <li data-s="IDLE"><i></i>Idle</li>
-      <li data-s="LOADING"><i></i>Loading</li>
-      <li data-s="SHOWING"><i></i>Showing</li>
-      <li data-s="ERROR"><i></i>Error</li>
-    </ol>
   </header>
 
-  <section class="bar">
-    <p id="status" role="status" aria-live="polite"></p>
-    <span id="fmt" class="fmt" hidden></span>
-    <button id="refreshBtn" class="refresh">Refresh feed</button>
-    <span id="activeTag" class="active-tag"></span>
-    <button id="clearTag" class="clear-tag" type="button" hidden>Clear tag</button>
-    <label class="sort-label" for="regionBy">Region</label>
-    <select id="regionBy" aria-label="Filter feeds by region">
-      <option value="">All regions</option>
-    </select>
-    <label class="sort-label" for="sortBy">Sort</label>
-    <select id="sortBy" aria-label="Sort articles">
-      <option value="hot">Trending</option>
-      <option value="date">Newest</option>
-      <option value="hits">Most opened</option>
-    </select>
-    <label class="sort-label" for="feedSortBy">Feeds</label>
-    <select id="feedSortBy" aria-label="Sort feed list">
-      <option value="name">Name</option>
-      <option value="articles">Most articles</option>
-    </select>
-    <div class="view">
-      <button data-view="grid" class="on">Grid</button>
-      <button data-view="list">List</button>
-    </div>
-  </section>
+  <main class="app-shell">
+    <section class="control-bar" aria-label="Article controls">
+      <div class="status-group">
+        <div class="scope-context">
+          <span>Current view</span>
+          <strong id="scopeLabel">All regions</strong>
+        </div>
+        <p id="status" role="status" aria-live="polite">Loading articles...</p>
+        <span id="fmt" class="fmt" hidden></span>
+        <span id="activeTag" class="active-tag"></span>
+        <button id="clearTag" class="clear-tag" type="button" hidden>Clear</button>
+      </div>
+      <div class="filter-group">
+        <button id="refreshBtn" class="refresh" type="button"><span aria-hidden="true">↻</span> Refresh feed</button>
+        <label class="select-control" for="regionBy">
+          <span>Region</span>
+          <select id="regionBy" aria-label="Filter feeds by region">
+            <option value="">All regions</option>
+          </select>
+        </label>
+        <label class="select-control" for="sortBy">
+          <span>Sort</span>
+          <select id="sortBy" aria-label="Sort articles">
+            <option value="hot">Trending</option>
+            <option value="date">Newest</option>
+            <option value="hits">Most opened</option>
+          </select>
+        </label>
+        <label class="select-control compact-control" for="feedSortBy">
+          <span>Feeds</span>
+          <select id="feedSortBy" aria-label="Sort feed list">
+            <option value="name">Name</option>
+            <option value="articles">Most articles</option>
+          </select>
+        </label>
+        <div class="view" aria-label="View style">
+          <button data-view="grid" class="on" type="button" aria-label="Grid view" title="Grid view">
+            <span aria-hidden="true">▦</span>
+          </button>
+          <button data-view="list" type="button" aria-label="List view" title="List view">
+            <span aria-hidden="true">☰</span>
+          </button>
+        </div>
+      </div>
+    </section>
 
-  <section class="ranking-panel" aria-label="Medical article ranking">
-    <button id="rankBtn" type="button">Rank medical articles</button>
-    <div class="interest-control">
-      <label for="rankInterests">Topics you follow</label>
-      <input id="rankInterests" type="text" maxlength="1900" placeholder="e.g. oncology, vaccines, cardiology"
-        aria-describedby="rankInterestHelp">
-      <small id="rankInterestHelp">Optional, saved only in this browser. Separate interests with commas.</small>
-    </div>
-    <small>Article opens are counted locally in this app, not across the web.</small>
-  </section>
+    <section class="ranking-panel" aria-label="Medical article ranking">
+      <div class="interest-control">
+        <label for="rankInterests">Topics you follow</label>
+        <input id="rankInterests" type="text" maxlength="1900" placeholder="e.g. oncology, vaccines, cardiology"
+          aria-describedby="rankInterestHelp">
+        <small id="rankInterestHelp">Separate interests with commas. Saved only in this browser.</small>
+      </div>
+      <button id="rankBtn" type="button">Rank articles <span aria-hidden="true">→</span></button>
+    </section>
 
-  <div class="layout">
-    <aside>
-      <h2>Feeds</h2>
-      <button id="mixedBtn" type="button" class="mixed-feed-button">All regions</button>
-      <ul id="feedList"></ul>
-    </aside>
-    <main id="cards" class="grid"></main>
-  </div>
+    <div class="layout">
+      <aside>
+        <div class="aside-heading">
+          <h2>My sources</h2>
+          <span id="feedCount" aria-hidden="true"></span>
+        </div>
+        <button id="mixedBtn" type="button" class="mixed-feed-button">All regions</button>
+        <ul id="feedList"></ul>
+      </aside>
+      <main id="cards" class="grid" aria-live="polite"></main>
+    </div>
+  </main>
 
   <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mTitle">
     <div class="modal-box" tabindex="-1">

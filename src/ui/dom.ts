@@ -16,6 +16,8 @@ function pick<T extends HTMLElement>(id: string, kind: abstract new () => T, mis
 export interface Ui {
   readonly status: HTMLElement;
   readonly fmt: HTMLElement;
+  readonly feedCount: HTMLElement;
+  readonly scopeLabel: HTMLElement;
   readonly cards: HTMLElement;
   readonly refreshBtn: HTMLButtonElement;
   readonly activeTag: HTMLElement;
@@ -46,6 +48,8 @@ export function findUi(): Result<Ui, AppError> {
   const ui = {
     status: pick("status", HTMLElement, missing),
     fmt: pick("fmt", HTMLElement, missing),
+    feedCount: pick("feedCount", HTMLElement, missing),
+    scopeLabel: pick("scopeLabel", HTMLElement, missing),
     cards: pick("cards", HTMLElement, missing),
     refreshBtn: pick("refreshBtn", HTMLButtonElement, missing),
     activeTag: pick("activeTag", HTMLElement, missing),
@@ -71,14 +75,14 @@ export function findUi(): Result<Ui, AppError> {
   };
   if (missing.length > 0) return err(appError("INTERNAL_ERROR", `index.html is missing: ${missing.join(", ")}`));
   const {
-    status, fmt, cards, refreshBtn, activeTag, clearTag, sortBy, feedSortBy, regionBy, feedList, mixedBtn, addBtn,
+    status, fmt, feedCount, scopeLabel, cards, refreshBtn, activeTag, clearTag, sortBy, feedSortBy, regionBy, feedList, mixedBtn, addBtn,
     feedUrl, rankBtn, rankInterests, closeModal, modal, mImg, mTitle, mMeta, mBody, mKeywords, mKeywordsHeading, mLink,
   } = ui;
-  if (status && fmt && cards && refreshBtn && activeTag && clearTag && sortBy && feedSortBy && regionBy && feedList
+  if (status && fmt && feedCount && scopeLabel && cards && refreshBtn && activeTag && clearTag && sortBy && feedSortBy && regionBy && feedList
     && mixedBtn && addBtn && feedUrl && rankBtn && rankInterests && closeModal && modal && mImg && mTitle && mMeta && mBody && mKeywords
     && mKeywordsHeading && mLink) {
     return ok({
-      status, fmt, cards, refreshBtn, activeTag, clearTag, sortBy, feedSortBy, regionBy, feedList, mixedBtn, addBtn,
+      status, fmt, feedCount, scopeLabel, cards, refreshBtn, activeTag, clearTag, sortBy, feedSortBy, regionBy, feedList, mixedBtn, addBtn,
       feedUrl, rankBtn, rankInterests, closeModal, modal, mImg, mTitle, mMeta, mBody, mKeywords, mKeywordsHeading, mLink,
     });
   }

@@ -145,9 +145,15 @@ function renderRegionOptions(app: App): void {
   for (const country of countries) app.ui.regionBy.add(new Option(country, country));
 }
 
+function setScope(app: App, label: string): void {
+  app.ui.scopeLabel.textContent = label;
+  app.ui.scopeLabel.title = label;
+}
+
 function renderFeedList(app: App): void {
   const { ui } = app;
   ui.feedList.innerHTML = "";
+  ui.feedCount.textContent = String(app.feeds.length);
   const byArticles = ui.feedSortBy.value === "articles";
   const region = app.selectedRegion?.toLowerCase() ?? null;
   const visible = app.feeds
@@ -176,6 +182,7 @@ function renderFeedList(app: App): void {
     ui.feedList.appendChild(li);
   }
   ui.mixedBtn.classList.toggle("on", app.mixedMode);
+  ui.mixedBtn.textContent = app.selectedRegion ? app.selectedRegion : "All regions";
   ui.refreshBtn.textContent = app.mixedMode ? "Reload articles" : "Refresh feed";
 }
 
@@ -197,6 +204,8 @@ async function selectFeed(app: App, id: string, refresh = false): Promise<void> 
   Object.assign(app, { current: id, selectedTag: null, rankedMode: false, mixedMode: false });
   app.ui.activeTag.textContent = "";
   app.ui.clearTag.hidden = true;
+  const selectedFeed = app.feeds.find((feed) => feed.id === id);
+  setScope(app, selectedFeed?.name ?? "Selected feed");
   const version = ++app.selectionVersion;
   void capture("INTERNAL_ERROR", "localStorage", () => localStorage.setItem("feed", id)); // remember it across reloads
   renderFeedList(app);
@@ -215,6 +224,7 @@ async function loadTag(app: App, tag: string): Promise<void> {
   const version = ++app.selectionVersion;
   app.ui.activeTag.textContent = `Tag: ${tag}`;
   app.ui.clearTag.hidden = false;
+  setScope(app, `Topic: ${tag}`);
   await showLoading(app);
   const r = await api(`/api/articles?tag=${encodeURIComponent(tag)}&sort=${currentSort(app)}`, undefined, isArticleList);
   if (version !== app.selectionVersion) return;
@@ -226,8 +236,9 @@ async function loadTag(app: App, tag: string): Promise<void> {
 
 async function loadMixedArticles(app: App): Promise<void> {
   Object.assign(app, { selectedTag: null, rankedMode: false, mixedMode: true });
-  app.ui.activeTag.textContent = app.selectedRegion ? `Region: ${app.selectedRegion}` : "All regions";
+  app.ui.activeTag.textContent = "";
   app.ui.clearTag.hidden = true;
+  setScope(app, app.selectedRegion ?? "All regions");
   const version = ++app.selectionVersion;
   renderFeedList(app);
   await showLoading(app);
@@ -237,7 +248,9 @@ async function loadMixedArticles(app: App): Promise<void> {
   if (version !== app.selectionVersion) return;
   if (!r.ok) return showFailure(app, r.error);
   await showArticles(app, { format: null, updated_at: null, articles: sortForView(r.value, currentSort(app)) });
-  app.ui.status.textContent = `${r.value.length} articles · ${app.selectedRegion ?? "All regions"}`;
+  app.ui.status.textContent = app.selectedRegion
+    ? `${r.value.length} articles from ${app.selectedRegion}`
+    : `${r.value.length} articles across all regions`;
 }
 
 async function loadRankedArticles(app: App): Promise<void> {
@@ -249,6 +262,7 @@ async function loadRankedArticles(app: App): Promise<void> {
   Object.assign(app, { selectedTag: null, rankedMode: true, mixedMode: false });
   app.ui.activeTag.textContent = "";
   app.ui.clearTag.hidden = true;
+  setScope(app, app.selectedRegion ? `Ranked · ${app.selectedRegion}` : "Ranked · All regions");
   const version = ++app.selectionVersion;
   await showLoading(app);
   const r = await api("/api/articles/ranked", {
@@ -261,7 +275,7 @@ async function loadRankedArticles(app: App): Promise<void> {
   await showArticles(app, { format: null, updated_at: null, articles: sortForView(r.value.slice(), currentSort(app)) });
   const accepted = r.value.filter((article) => article.classification.decision === "accept").length;
   const review = r.value.filter((article) => article.classification.decision === "review").length;
-  app.ui.status.textContent = `${r.value.length} ranked medical articles · ${accepted} accept · ${review} review`;
+  app.ui.status.textContent = `${r.value.length} ranked articles · ${accepted} accepted · ${review} for review`;
   renderFeedList(app);
 }
 
@@ -365,7 +379,10 @@ function wireEvents(app: App): void {
     ui.activeTag.textContent = "";
     ui.clearTag.hidden = true;
     if (app.current) void selectFeed(app, app.current);
-    else void go(app, (page) => page.send(reset));
+    else {
+      setScope(app, "All regions");
+      void go(app, (page) => page.send(reset));
+    }
   };
   ui.addBtn.onclick = () => void addFeed(app);
   ui.feedUrl.addEventListener("keydown", (e: KeyboardEvent) => {

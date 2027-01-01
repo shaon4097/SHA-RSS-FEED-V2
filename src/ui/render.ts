@@ -20,7 +20,7 @@ export function openModal(ui: Ui, a: Shown): void {
   img.src = a.image || "";
   img.style.display = a.image ? "block" : "none";
   ui.mTitle.textContent = a.title;
-  ui.mMeta.textContent = [a.author, fmtDate(a.date)].filter(Boolean).join(" • ");
+  ui.mMeta.textContent = [a.feedName, a.author, fmtDate(a.date)].filter(Boolean).join(" • ");
   ui.mBody.textContent = a.body || a.summary;
   const keywordList = ui.mKeywords;
   keywordList.replaceChildren(...a.keywords.map((keyword) => {
@@ -55,6 +55,7 @@ export function renderCards(
     const card = document.createElement("article");
     card.className = "card";
     card.tabIndex = 0;
+    card.setAttribute("aria-label", `Open article: ${a.title}`);
 
     if (a.image) {
       const img = document.createElement("img");
@@ -64,18 +65,40 @@ export function renderCards(
       img.onerror = () => img.remove();
       card.appendChild(img);
     }
+
+    const content = document.createElement("div");
+    content.className = "card-content";
+
+    const kicker = document.createElement("div");
+    kicker.className = "card-kicker";
+    if ("score" in a && typeof a.score === "number") {
+      const match = document.createElement("span");
+      match.className = "match-badge";
+      match.textContent = `${Math.round(Math.min(100, Math.max(0, a.score * 100)))}% match`;
+      kicker.appendChild(match);
+    } else if (a.feedName) {
+      const source = document.createElement("span");
+      source.className = "source-badge";
+      source.textContent = a.feedName;
+      kicker.appendChild(source);
+    }
+    if (a.classification) {
+      const classification = document.createElement("span");
+      classification.className = "classification-badge";
+      classification.dataset["decision"] = a.classification.decision;
+      classification.textContent = a.classification.decision;
+      kicker.appendChild(classification);
+    }
+    content.appendChild(kicker);
+
     const h = document.createElement("h3"); h.textContent = a.title;
     const p = document.createElement("p"); p.textContent = a.summary;
-    const d = document.createElement("small");
-    d.textContent = [fmtDate(a.date), `${a.hits} opens`].filter(Boolean).join(" · ");
-    card.append(h, p, d);
+    content.append(h, p);
 
-    if (a.feedName && !("score" in a)) {
-      const source = document.createElement("small");
-      source.className = "article-source";
-      source.textContent = `Source: ${a.feedName}`;
-      card.appendChild(source);
-    }
+    const d = document.createElement("small");
+    d.className = "article-meta";
+    d.textContent = [fmtDate(a.date), `${a.hits} opens`].filter(Boolean).join(" · ");
+    content.appendChild(d);
 
     if ("score" in a && typeof a.score === "number" && "feedName" in a && typeof a.feedName === "string") {
       const rank = document.createElement("small");
@@ -86,15 +109,7 @@ export function renderCards(
           .map(([factor, value]) => `${factor}: ${Number(value).toFixed(2)}`)
           .join(" · ");
       }
-      card.appendChild(rank);
-      if (a.classification) {
-        const classification = document.createElement("small");
-        classification.className = "classification-label";
-        classification.dataset["decision"] = a.classification.decision;
-        classification.textContent = `${a.classification.category.replaceAll("-", " ")} · `
-          + `${a.classification.decision.toUpperCase()} · ${a.classification.score}/100`;
-        card.appendChild(classification);
-      }
+        content.appendChild(rank);
     }
 
     const seenLabels = new Set<string>();
@@ -106,7 +121,7 @@ export function renderCards(
       if (seenLabels.has(key)) return false;
       seenLabels.add(key);
       return true;
-    });
+    }).slice(0, 4);
     if (labels.length) {
       const tags = document.createElement("div");
       tags.className = "tags";
@@ -122,7 +137,7 @@ export function renderCards(
         });
         tags.appendChild(button);
       }
-      card.appendChild(tags);
+      content.appendChild(tags);
     }
 
     if (a.keywords.length) {
@@ -131,7 +146,7 @@ export function renderCards(
       const heading = document.createElement("strong");
       heading.textContent = "Keywords";
       const list = document.createElement("ul");
-      for (const keyword of a.keywords) {
+      for (const keyword of a.keywords.slice(0, 3)) {
         const item = document.createElement("li");
         const button = document.createElement("button");
         button.type = "button";
@@ -145,8 +160,10 @@ export function renderCards(
         list.appendChild(item);
       }
       keywordSection.append(heading, list);
-      card.appendChild(keywordSection);
+      content.appendChild(keywordSection);
     }
+
+    card.appendChild(content);
 
     const open = (): void => {
       openModal(ui, a);
