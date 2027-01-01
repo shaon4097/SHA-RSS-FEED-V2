@@ -80,6 +80,18 @@ export interface AddFeedResponse {
   warning?: string;
 }
 
+export interface FeedPreviewResponse {
+  readonly title: string;
+  readonly url: string;
+  readonly format: FeedFormat;
+  readonly itemCount: number;
+  readonly items: readonly {
+    readonly title: string;
+    readonly link: string;
+    readonly date: string;
+  }[];
+}
+
 /** DELETE /api/feeds/:id */
 export interface DeleteFeedResponse {
   ok: true;

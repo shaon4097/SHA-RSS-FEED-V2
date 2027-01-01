@@ -9,14 +9,14 @@
 import type { StateMachine } from "@fhr-den/symlab-fsm";
 import type {
   AddFeedResponse, ApiErrorResponse, ArticleResponse, DeleteFeedResponse,
-  FeedArticlesResponse, FeedFormat, FeedListItem, MedicalNewsClassification, RankedArticleResponse,
+  FeedArticlesResponse, FeedFormat, FeedListItem, FeedPreviewResponse, MedicalNewsClassification, RankedArticleResponse,
 } from "./src/api/types.js";
 import { sortByHot } from "./src/api/articleSort.js";
 import { capture, settle } from "./src/core/capture.js";
 import { appError, type AppError } from "./src/core/errors.js";
 import { isRecord, isStringArray, isStringRecord } from "./src/core/guards.js";
 import { err, ok, type Result } from "./src/core/result.js";
-import { findUi, type Ui } from "./src/ui/dom.js";
+import { findUi, renderFeedPreview, type Ui } from "./src/ui/dom.js";
 import { createPageMachine, failed, load, loaded, type PageData, reset } from "./src/ui/pageMachine.js";
 import { closeModal } from "./src/ui/render.js";
 
@@ -86,6 +86,17 @@ const isFeedArticlesResponse = (value: unknown): value is FeedArticlesResponse =
   && (value["updated_at"] === null || typeof value["updated_at"] === "string")
   && isArticleList(value["articles"]);
 
+const isFeedPreviewResponse = (value: unknown): value is FeedPreviewResponse =>
+  isRecord(value)
+  && typeof value["title"] === "string"
+  && typeof value["url"] === "string"
+  && isFeedFormat(value["format"])
+  && typeof value["itemCount"] === "number"
+  && Array.isArray(value["items"])
+  && value["items"].every((item) =>
+    isRecord(item) && typeof item["title"] === "string"
+    && typeof item["link"] === "string" && typeof item["date"] === "string");
+
 const isAddFeedResponse = (value: unknown): value is AddFeedResponse => isRecord(value) && typeof value["id"] === "string";
 const isDeleteFeedResponse = (value: unknown): value is DeleteFeedResponse => isRecord(value) && value["ok"] === true;
 const isOkResponse = (value: unknown): value is { ok: true } => isRecord(value) && value["ok"] === true;
@@ -121,6 +132,8 @@ interface App {
   rankedMode: boolean;
   mixedMode: boolean;
   selectedRegion: string | null;
+  pendingPreview: FeedPreviewResponse | null;
+  pinnedFeedIds: string[];
 }
 
 /** Tells the page machine, and marks the current state on the rail. */
@@ -159,16 +172,36 @@ function renderFeedList(app: App): void {
   const visible = app.feeds
     .filter((feed) => !region || feed.metadata["country"]?.toLowerCase() === region)
     .slice()
-    .sort((a, b) => (byArticles ? b.count - a.count || a.name.localeCompare(b.name) : a.name.localeCompare(b.name)));
+    .sort((a, b) => {
+      const aPin = app.pinnedFeedIds.indexOf(a.id);
+      const bPin = app.pinnedFeedIds.indexOf(b.id);
+      if (aPin !== -1 || bPin !== -1) {
+        if (aPin === -1) return 1;
+        if (bPin === -1) return -1;
+        return aPin - bPin;
+      }
+      return byArticles ? b.count - a.count || a.name.localeCompare(b.name) : a.name.localeCompare(b.name);
+    });
 
   for (const f of visible) {
     const li = document.createElement("li");
     const b = document.createElement("button");
+    b.className = "feed-select";
     b.textContent = f.name;
     b.title = `Topic: ${f.topic}`;
-    b.className = !app.mixedMode && !app.rankedMode && f.id === app.current ? "on" : "";
+    if (!app.mixedMode && !app.rankedMode && f.id === app.current) b.classList.add("on");
     b.onclick = () => void selectFeed(app, f.id);
     li.appendChild(b);
+    const pin = document.createElement("button");
+    const isPinned = app.pinnedFeedIds.includes(f.id);
+    pin.type = "button";
+    pin.className = isPinned ? "pin on" : "pin";
+    pin.textContent = isPinned ? "★" : "☆";
+    pin.title = isPinned ? `Unpin ${f.name}` : `Pin ${f.name} to the top`;
+    pin.setAttribute("aria-label", pin.title);
+    pin.setAttribute("aria-pressed", String(isPinned));
+    pin.onclick = () => toggleFeedPin(app, f.id);
+    li.appendChild(pin);
     if (f.source === "user") { // feeds added by the user can be removed
       const x = document.createElement("button");
       x.type = "button";
@@ -184,6 +217,17 @@ function renderFeedList(app: App): void {
   ui.mixedBtn.classList.toggle("on", app.mixedMode);
   ui.mixedBtn.textContent = app.selectedRegion ? app.selectedRegion : "All regions";
   ui.refreshBtn.textContent = app.mixedMode ? "Reload articles" : "Refresh feed";
+}
+
+function toggleFeedPin(app: App, id: string): void {
+  const index = app.pinnedFeedIds.indexOf(id);
+  if (index >= 0) app.pinnedFeedIds.splice(index, 1);
+  else app.pinnedFeedIds.push(id);
+  void capture("INTERNAL_ERROR", "localStorage pinned feeds", () =>
+    localStorage.setItem("pinnedFeeds", app.pinnedFeedIds.join(","))).then((saved) => {
+    if (!saved.ok) console.warn("[preferences]", saved.error.message);
+  });
+  renderFeedList(app);
 }
 
 async function loadFeedList(app: App): Promise<Result<FeedListItem[], AppError>> {
@@ -298,16 +342,44 @@ async function postFeed(app: App, url: string): Promise<Result<string, AppError>
   return list.ok ? ok(added.value.id) : list;
 }
 
-async function addFeed(app: App): Promise<void> {
+async function previewFeed(app: App): Promise<void> {
   let url = app.ui.feedUrl.value.trim();
-  if (!url) return showFailure(app, appError("BAD_REQUEST", "Enter a feed URL first."));
+  if (!url) return showFailure(app, appError("BAD_REQUEST", "Enter a feed or publisher website address first."));
   if (!/^https?:\/\//i.test(url)) url = "https://" + url;
   app.ui.addBtn.disabled = true;
-  await showLoading(app);
-  const r = await postFeed(app, url);
+  app.ui.addBtn.textContent = "Checking feed…";
+  const r = await api("/api/feeds/preview", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url }),
+  }, isFeedPreviewResponse);
   app.ui.addBtn.disabled = false;
+  app.ui.addBtn.textContent = "Preview feed";
+  if (!r.ok) return showFailure(app, r.error);
+  app.pendingPreview = r.value;
+  renderFeedPreview(app.ui, r.value);
+  app.ui.status.textContent = `${r.value.itemCount} direct article links found. Not added yet.`;
+  app.ui.feedPreview.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function dismissFeedPreview(app: App, message: string): void {
+  app.pendingPreview = null;
+  app.ui.feedPreview.hidden = true;
+  app.ui.previewItems.replaceChildren();
+  app.ui.status.textContent = message;
+}
+
+async function addPreviewedFeed(app: App): Promise<void> {
+  const preview = app.pendingPreview;
+  if (!preview) return showFailure(app, appError("BAD_REQUEST", "Preview a feed before adding it."));
+  app.ui.confirmAddFeed.disabled = true;
+  app.ui.cancelPreview.disabled = true;
+  const r = await postFeed(app, preview.url);
+  app.ui.confirmAddFeed.disabled = false;
+  app.ui.cancelPreview.disabled = false;
   if (!r.ok) return showFailure(app, r.error);
   app.ui.feedUrl.value = "";
+  dismissFeedPreview(app, "Source added to your feed list.");
   await selectFeed(app, r.value);
 }
 
@@ -384,10 +456,12 @@ function wireEvents(app: App): void {
       void go(app, (page) => page.send(reset));
     }
   };
-  ui.addBtn.onclick = () => void addFeed(app);
+  ui.addBtn.onclick = () => void previewFeed(app);
   ui.feedUrl.addEventListener("keydown", (e: KeyboardEvent) => {
-    if (e.key === "Enter") void addFeed(app);
+    if (e.key === "Enter") void previewFeed(app);
   });
+  ui.confirmAddFeed.onclick = () => void addPreviewedFeed(app);
+  ui.cancelPreview.onclick = () => dismissFeedPreview(app, "Preview closed. The source was not added.");
   ui.refreshBtn.onclick = () => {
     if (app.mixedMode) void loadMixedArticles(app);
     else if (app.current) void selectFeed(app, app.current, true);
@@ -418,18 +492,23 @@ async function init(): Promise<void> {
   const app: App = {
     ui: ui.value, page: page.value, feeds: [], current: null, selectionVersion: 0,
     selectedTag: null, rankedMode: false, mixedMode: false, selectedRegion: null,
+    pendingPreview: null, pinnedFeedIds: [],
   };
   holder.app = app;
   const interests = await capture("INTERNAL_ERROR", "localStorage ranking interests", () =>
     localStorage.getItem(RANK_INTERESTS_KEY));
   if (interests.ok && interests.value) ui.value.rankInterests.value = interests.value;
   else if (!interests.ok) console.warn("[preferences]", interests.error.message);
+  const pinned = await capture("INTERNAL_ERROR", "localStorage pinned feeds", () => localStorage.getItem("pinnedFeeds"));
+  if (pinned.ok && pinned.value) app.pinnedFeedIds = pinned.value.split(",").filter(Boolean);
+  else if (!pinned.ok) console.warn("[preferences]", pinned.error.message);
   await page.value.start();
   wireEvents(app);
   ui.value.feedUrl.value = "";
   void capture("INTERNAL_ERROR", "localStorage", () => localStorage.removeItem("lastFeedUrl"));
   const list = await loadFeedList(app);
   if (!list.ok) return showFailure(app, list.error);
+  app.pinnedFeedIds = app.pinnedFeedIds.filter((id) => app.feeds.some((feed) => feed.id === id));
   renderRegionOptions(app);
   renderFeedList(app);
   await loadMixedArticles(app);

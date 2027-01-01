@@ -14,7 +14,7 @@ import * as http from "node:http";
 import * as path from "node:path";
 import { TLSSocket } from "node:tls";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { AddFeedResponse, DeleteFeedResponse, FeedArticlesResponse } from "./src/api/types.js";
+import type { AddFeedResponse, DeleteFeedResponse, FeedArticlesResponse, FeedPreviewResponse } from "./src/api/types.js";
 import { background, capture, settle } from "./src/core/capture.js";
 import { type ApiErrorResponse, appError, type AppError } from "./src/core/errors.js";
 import { isRecord } from "./src/core/guards.js";
@@ -33,6 +33,9 @@ import type { Db } from "./src/db/sql.js";
 import { fetchArticlePageMetadata } from "./src/feed/articleMeta.js";
 import { fetchText } from "./src/feed/httpClient.js";
 import { discoverFeedsFromRegistry } from "./src/feed/automaticDiscovery.js";
+import { commonFeedLinks, findFeedLinks } from "./src/feed/discover.js";
+import { isHtmlPage } from "./src/feed/loader.js";
+import { normalize, parseFeed } from "./src/parser.js";
 import { bootstrapMedicalTermsJson, generateMedicalTermsJson } from "./src/feed/medicalTermsJson.js";
 import { meshSparqlUrl, syncMeshTerms } from "./src/feed/meshTerminologySync.js";
 import { syncSnomedMappings } from "./src/feed/snomedMappingSync.js";
@@ -299,6 +302,63 @@ async function addFeed(app: App, req: IncomingMessage): Promise<Result<Reply, Ap
   return ok(json({ id } satisfies AddFeedResponse));
 }
 
+/** Reads a feed and returns direct article links without saving it. */
+async function previewFeed(_app: App, req: IncomingMessage): Promise<Result<Reply, AppError>> {
+  const body = await readJson(req);
+  if (!body.ok) return body;
+  const url = parseFeedUrl(body.value);
+  if (!url.ok) return url;
+
+  const original = await fetchText(url.value.href);
+  if (!original.ok) return original;
+  let feedUrl = url.value.href;
+  let parsed = parseFeed(original.value);
+  let lastError: AppError = appError("FEED_NOT_FOUND", "This page does not advertise a readable RSS or Atom feed.");
+
+  if (!parsed.ok && isHtmlPage(original.value)) {
+    const candidates = [...new Set([...findFeedLinks(original.value, feedUrl), ...commonFeedLinks(feedUrl)])].slice(0, 8);
+    for (const candidate of candidates) {
+      const fetched = await fetchText(candidate);
+      if (!fetched.ok) {
+        lastError = fetched.error;
+        continue;
+      }
+      const candidateFeed = parseFeed(fetched.value);
+      if (candidateFeed.ok) {
+        feedUrl = candidate;
+        parsed = candidateFeed;
+        break;
+      }
+      lastError = appError(
+        candidateFeed.error.code === "UNSUPPORTED_FORMAT" ? "UNSUPPORTED_FORMAT" : "INVALID_XML",
+        `Could not read the advertised feed XML: ${candidateFeed.error.message}`,
+      );
+    }
+    if (!parsed.ok) return err(lastError);
+  }
+
+  if (!parsed.ok) {
+    const code = parsed.error.code === "UNSUPPORTED_FORMAT" ? "UNSUPPORTED_FORMAT" : "INVALID_XML";
+    return err(appError(code, `The URL responded, but its feed XML could not be read: ${parsed.error.message}`));
+  }
+
+  const articles = parsed.value.items
+    .map((item) => normalize(item, parsed.value.format, feedUrl))
+    .filter((item) => item.link);
+  const response: FeedPreviewResponse = {
+    title: parsed.value.title || url.value.hostname,
+    url: feedUrl,
+    format: parsed.value.format,
+    itemCount: articles.length,
+    items: articles.slice(0, 8).map((article) => ({
+      title: article.title || article.link,
+      link: article.link,
+      date: article.date,
+    })),
+  };
+  return ok(json(response));
+}
+
 /** Removes a user-added feed only; bundled/default feeds cannot be deleted from this endpoint. */
 async function removeFeed(app: App, id: string): Promise<Result<Reply, AppError>> {
   const source = await feedSource(app.db, id);
@@ -435,6 +495,7 @@ const routes = new Map<string, Handler>([
     const feeds = await listFeeds(app.db);
     return feeds.ok ? ok(json(feeds.value)) : feeds;
   }],
+  ["POST /api/feeds/preview", (app, req) => previewFeed(app, req)],
   ["POST /api/feeds", (app, req) => addFeed(app, req)],
   ["DELETE /api/feeds/:id", (app, _req, id) => removeFeed(app, id)],
   ["GET /api/feeds/:id/articles", (app, req, id) => feedArticles(app, req, id, false)],
@@ -448,6 +509,7 @@ const routes = new Map<string, Handler>([
 
 /** Replaces path parameters with route templates and extracts their ID for handler lookup. */
 function routePattern(pathname: string): [string, string] {
+  if (pathname === "/api/feeds/preview") return [pathname, ""];
   const classificationFeedback = pathname.match(/^\/api\/articles\/(\d+)\/classification-feedback$/);
   if (classificationFeedback?.[1]) return ["/api/articles/:id/classification-feedback", classificationFeedback[1]];
   const articleView = pathname.match(/^\/api\/articles\/(\d+)\/view$/);

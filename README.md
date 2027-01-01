@@ -28,6 +28,8 @@ npm start
 
 `npm run dev` builds the app and starts the server. `npm start` starts the most recently built version. To rebuild after updating the code, run `npm run dev` again.
 
+To add a source, enter its feed URL or publisher homepage and choose **Preview feed**. The preview shows article links from the feed XML and does not save the source. Open an article directly from the preview, choose **Add this source** to keep it, or **Not now** to dismiss it. Use the star beside a source to pin or unpin it; pinned sources stay above the rest in this browser.
+
 ## Local and future hosting configuration
 
 By default, the server listens only on `127.0.0.1:3000`, and the browser uses same-origin API paths. The feed registry is kept in SQLite. `feeds.json` is only a one-time bootstrap for a new empty database; after that, verified RSS/Atom feeds discovered from registered publisher homepages are added to SQLite automatically. Discovery checks at most 12 sites per refresh round, verifies advertised/common candidate URLs as feeds before registration, and revisits a site no more than once per day. Optional process environment variables are:

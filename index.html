@@ -27,7 +27,7 @@
       <div class="search">
         <span class="search-icon" aria-hidden="true"></span>
         <input id="feedUrl" type="url" placeholder="Paste an RSS or website address" aria-label="Feed or website URL">
-        <button id="addBtn" type="button"><span aria-hidden="true">+</span> Add feed</button>
+        <button id="addBtn" type="button"><span aria-hidden="true">⌕</span> Preview feed</button>
       </div>
       <ol class="rail" aria-label="Page state">
         <li data-s="IDLE"><i></i><span>Idle</span></li>
@@ -92,6 +92,25 @@
         <small id="rankInterestHelp">Separate interests with commas. Saved only in this browser.</small>
       </div>
       <button id="rankBtn" type="button">Rank articles <span aria-hidden="true">→</span></button>
+    </section>
+
+    <section id="feedPreview" class="feed-preview" aria-labelledby="previewTitle" hidden>
+      <div class="preview-heading">
+        <div>
+          <span class="preview-eyebrow">Feed preview · not added yet</span>
+          <h2 id="previewTitle"></h2>
+        </div>
+        <span id="previewFormat" class="preview-format"></span>
+      </div>
+      <a id="previewFeedUrl" class="preview-feed-link" target="_blank" rel="noopener">
+        Open source XML <span aria-hidden="true">↗</span>
+      </a>
+      <p class="preview-hint">Up to 8 links from the XML are shown here. Open an article directly, then add the source only if you want to keep it.</p>
+      <ul id="previewItems" class="preview-items"></ul>
+      <div class="preview-actions">
+        <button id="cancelPreview" class="preview-cancel" type="button">Not now</button>
+        <button id="confirmAddFeed" class="preview-add" type="button">Add this source</button>
+      </div>
     </section>
 
     <div class="layout">
